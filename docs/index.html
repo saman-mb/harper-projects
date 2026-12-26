@@ -2,103 +2,91 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Harper Projects — Local AI agents for Hermes</title>
-<meta name="description" content="Run a local project team on your Mac with Hermes Agent and Cuttle. Try an interactive code review or writing walkthrough.">
-<meta name="theme-color" content="#09081c">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harper Projects — Auto Mode for Hermes Agent</title>
+<meta name="description" content="Coordinate a local engineering team from Hermes. Set the brief, run a bounded task on your Mac and review the evidence before applying a patch.">
+<meta name="theme-color" content="#f7f8fc">
 <link rel="icon" href="mark.svg">
-<link rel="preload" href="jakarta.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 <script defer src="site.js"></script>
 </head>
-<body id="top">
-<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
- <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
- <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
- <symbol id="rocket" viewBox="0 0 24 24"><path d="M6 12C9 5 15 2 22 2c0 7-3 13-10 16zM8 8H5l-3 4h4m10 4v3l-4 3v-4m-6-2c-3 0-4 6-4 6s6-1 6-4"/><circle cx="15.5" cy="8.5" r="2"/></symbol>
-</svg>
-<a class="skip" href="#walkthrough">Skip to walkthrough</a>
-<div class="sky">
+<body>
 <header class="wrap">
- <a class="brand" href="#top"><img src="mark.svg" alt="" width="40" height="40">Harper Projects</a>
- <nav aria-label="Main">
-  <a href="#walkthrough">Walkthrough</a>
-  <a href="#setup">Setup</a>
-  <a href="https://github.com/saman-mb/harper-projects/blob/main/GUIDE.md">Commands <svg aria-hidden="true"><use href="#out"/></svg></a>
- </nav>
- <a class="button github" href="https://github.com/saman-mb/harper-projects">
-  <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.15c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.04 1.77 2.72 1.26 3.38.96.1-.74.41-1.26.74-1.55-2.58-.3-5.29-1.29-5.29-5.73 0-1.27.45-2.3 1.2-3.11-.12-.3-.52-1.48.11-3.07 0 0 .98-.32 3.2 1.18a11 11 0 0 1 5.8 0c2.22-1.5 3.19-1.18 3.19-1.18.64 1.59.24 2.77.12 3.07.75.81 1.19 1.84 1.19 3.11 0 4.45-2.72 5.43-5.3 5.72.42.36.79 1.07.79 2.16v3.16c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub
- </a>
+  <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Harper Projects</a>
+  <nav aria-label="Main"><a href="#setup">Setup</a><a href="https://github.com/saman-mb/harper-projects/blob/main/GUIDE.md">Commands</a><a class="github" href="https://github.com/saman-mb/harper-projects">GitHub <span aria-hidden="true">↗</span></a></nav>
 </header>
-<main class="wrap">
-<section class="hero" aria-labelledby="title">
- <div class="intro">
-  <span class="local"><i></i> Runs locally on macOS</span>
-  <h1 id="title">Your local<br><span>agent crew.</span></h1>
-  <p>Give Harper a brief in Hermes Agent. Remy drafts the patch, Eden checks the work, and you decide what ships.</p>
-  <div class="actions">
-   <a class="button primary" href="#setup"><svg aria-hidden="true"><use href="#rocket"/></svg>Get started</a>
-   <a class="button" href="#walkthrough"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1z"/></svg>Try the demo</a>
+<main>
+<section class="hero wrap">
+  <div class="intro">
+    <h1>Give your agents<br>a finish line.</h1>
+    <p>Set a goal in Hermes. Harper coordinates, Remy drafts a patch and Eden checks it. Review the evidence on your phone. You decide what to apply.</p>
+    <div class="actions"><a class="primary" href="#setup">Set up on your Mac</a><a class="text" href="https://github.com/saman-mb/harper-projects">View source <span aria-hidden="true">↗</span></a></div>
+    <small>Open source under Apache 2.0. Runs on macOS with Cuttle.</small>
   </div>
- </div>
- <div class="scene">
-  <img class="crew" src="crew.webp" width="1536" height="1024" fetchpriority="high" alt="Remy with a wrench, Harper waving and Eden holding a clipboard on a moonlit ridge.">
-  <a class="remy" href="#patch/remy"><i></i>Remy</a>
-  <a class="harper" href="#patch/harper"><i></i>Harper</a>
-  <a class="eden" href="#patch/eden"><i></i>Eden</a>
- </div>
+  <div class="demo" aria-label="Interactive example of a local project">
+    <div class="demohead"><strong>Calculator</strong><span>Interactive example</span></div>
+    <div class="stage">
+      <svg class="line" aria-hidden="true" viewBox="0 0 300 32" preserveAspectRatio="none"><path d="M50 16H250" fill="none" stroke="currentColor" stroke-dasharray="4 4" stroke-width="2"/></svg>
+      <button data-role="0" aria-pressed="true" aria-label="Show Harper’s brief">
+        <svg viewBox="0 0 100 92" aria-hidden="true"><g stroke="currentColor" stroke-width="3.2" stroke-linejoin="round">
+        <path d="M48 23V11" /><circle cx="48" cy="9" r="5.4" fill="#ffb589"/>
+        <rect x="10" y="21" width="80" height="61" rx="20" fill="#a7b4ff"/>
+        <rect x="20" y="31" width="60" height="35" rx="13" fill="#f7fbff"/>
+        <path d="M36 43v9m28-9v9M42 73h16" stroke-width="5" stroke-linecap="round"/></g></svg>
+        <strong>Harper</strong><span>Coordinator</span></button>
+      <button data-role="1" aria-pressed="false" aria-label="Show Remy’s patch">
+        <svg viewBox="0 0 100 92" aria-hidden="true"><g stroke="currentColor" stroke-width="3.2" stroke-linejoin="round">
+        <rect x="13" y="31" width="74" height="51" rx="18" fill="#ffb783"/>
+        <path d="M17 39V33C17 14 34 9 50 9S83 14 83 33V39" fill="#ffb783"/>
+        <path d="M42 29V9Q50 5 58 9V29" fill="#ffdb9f" stroke-linecap="round"/>
+        <rect x="8" y="31" width="84" height="11" rx="5.5" fill="#ffdb9f"/>
+        <path d="M34 56v9m32-9v9" stroke-width="6" stroke-linecap="round"/></g></svg>
+        <strong>Remy</strong><span>Engineer</span></button>
+      <button data-role="2" aria-pressed="false" aria-label="Show Eden’s review">
+        <svg viewBox="0 0 100 92" aria-hidden="true"><g stroke="currentColor" stroke-width="3.2" stroke-linejoin="round">
+        <path d="M13 63V50C13 23 28 10 50 10S87 23 87 50V63Q87 82 68 82H32Q13 82 13 63Z" fill="#8bdfc9"/>
+        <path d="M11 48H89"/><g fill="#f5fffb"><circle cx="32" cy="49" r="17"/><circle cx="68" cy="49" r="17"/></g>
+        <path d="M33 45v8m34-8v8" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M41 25Q50 20 59 25" fill="none" stroke-linecap="round"/></g></svg>
+        <strong>Eden</strong><span>Reviewer</span></button>
+    </div>
+    <div class="receipt" aria-live="polite" aria-atomic="true">
+      <div class="cap"><strong id="event">Brief approved</strong><span id="step">1 of 3</span></div>
+      <h2 id="task">Fix addition in calc.py</h2>
+      <div id="detail">Make 3 + 2 return 5. Keep the function signature and the existing tests unchanged.</div>
+    </div>
+    <div class="demobar"><span>Sample data only</span><button class="advance" id="advance">See the patch <span aria-hidden="true">→</span></button></div>
+    <noscript>For the complete workflow, open the commands guide.</noscript>
+  </div>
 </section>
-<section id="walkthrough" tabindex="-1" aria-labelledby="demo-title">
- <div class="bar">
-  <h2 id="demo-title"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="1.5" y="3" width="21" height="18" rx="4"/><path d="m6 9 3 3-3 3m7 0h5"/></svg>Project walkthrough</h2>
-  <div class="switch" role="group" aria-label="Sample project">
-   <button data-project="patch" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Code patch</button>
-   <button data-project="note" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6m-6 4h4"/></svg>Release note</button>
-  </div>
- </div>
- <div class="demo">
-  <div class="roles" role="group" aria-label="Walkthrough steps">
-   <button class="harper" data-role="harper" aria-pressed="true"><span class="avatar"></span><span>Harper<small>Coordinator</small></span></button>
-   <button class="remy" data-role="remy" aria-pressed="false"><span class="avatar"></span><span>Remy<small>Engineer</small></span></button>
-   <button class="eden" data-role="eden" aria-pressed="false"><span class="avatar"></span><span>Eden<small>Reviewer</small></span></button>
-  </div>
-  <div class="example">
-   <div aria-live="polite" aria-atomic="true">
-    <div class="meta"><strong id="event">Brief approved</strong><span id="step">Step 1 of 3</span></div>
-    <h3 id="task">Fix addition in calc.py</h3>
-    <div id="detail">Make add(3, 2) return 5. Only change the arithmetic operator. Leave the tests untouched.</div>
-   </div>
-   <div class="bar"><small>Browser demo only</small><button id="advance"><span>See the patch</span><svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
-  </div>
- </div>
- <noscript>Enable JavaScript to try the walkthrough or read the <a href="https://github.com/saman-mb/harper-projects/blob/main/GUIDE.md">examples on GitHub</a>.</noscript>
+<section class="scope wrap" aria-labelledby="scope-title">
+  <h2 id="scope-title">What one approval covers</h2>
+  <div><strong>One milestone</strong><p>You choose the files, acceptance tests and limits. Each project keeps its own notes and history.</p></div>
+  <div><strong>One repair</strong><p>The worker stops after 30 minutes or 12 model calls. An unavailable local route puts the job on hold.</p></div>
+  <div><strong>One decision</strong><p>Inspect a report or a patch and its checks. Accepting saves your decision. You apply changes yourself.</p></div>
 </section>
-<section class="limits">
- <h2>You set the limits.</h2>
- <p>Approve one milestone at a time. The worker stops after 30 minutes or 12 model calls. If your local model goes offline, the job waits.</p>
- <p>Review the evidence before accepting. Your original files stay untouched until you apply a patch yourself.</p>
-</section>
-<section id="setup" tabindex="-1">
- <div>
-  <h2>Set up on your Mac</h2>
-  <p>You’ll need <a href="https://github.com/NousResearch/hermes-agent">Hermes Agent</a>, <a href="https://github.com/saman-mb/cuttle">Cuttle</a> with a loaded local model, Git and <a href="https://docs.astral.sh/uv/">uv</a>.</p>
-  <a class="button primary" href="https://github.com/saman-mb/harper-projects/blob/main/SETUP.md">Full setup guide <svg aria-hidden="true"><use href="#out"/></svg></a>
- </div>
- <div>
-  <h3>1. Clone and run the checks</h3>
-  <div class="snippet"><pre id="shell"><code>git clone https://github.com/saman-mb/harper-projects.git
+<section class="setup" id="setup">
+  <div class="wrap steps">
+    <div>
+      <h2>Run it locally</h2>
+      <p>Start with a Mac running <a href="https://github.com/NousResearch/hermes-agent">Hermes Agent</a>, <a href="https://github.com/saman-mb/cuttle">Cuttle</a> and a loaded model. You’ll also need Git and <a href="https://docs.astral.sh/uv/">uv</a>.</p>
+      <a class="primary" href="https://github.com/saman-mb/harper-projects/blob/main/SETUP.md">Full setup guide <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="how">
+      <h3>1. Clone and run the checks</h3>
+      <div class="snippet"><pre id="shell"><code>git clone https://github.com/saman-mb/harper-projects.git
 cd harper-projects
 uv python install 3.14
-uv run --no-project --managed-python --python 3.14 python -IB -m unittest discover -s tests</code></pre><button data-copy="shell">Copy</button></div>
-  <h3>2. Connect Hermes</h3>
-  <p>Follow the <a href="https://github.com/saman-mb/harper-projects/blob/main/SETUP.md#choose-your-model">installation steps</a> to pin a model, enable the plugin and pair a private conversation.</p>
-  <h3>3. Start a project in chat</h3>
-  <div class="snippet"><pre id="chat"><code>/harper new fieldnotes</code></pre><button data-copy="chat">Copy</button></div>
-  <p>Answer Harper’s questions. For a writing task, send <code>/harper files none</code>. For a patch, specify which files Remy can edit and which tests to run.</p>
- </div>
+uv run --no-project --managed-python --python 3.14 python -IB -m unittest discover -s tests</code></pre><button data-copy="shell" aria-label="Copy terminal commands">Copy</button></div>
+      <h3>2. Connect Hermes</h3>
+      <p>Follow the <a href="https://github.com/saman-mb/harper-projects/blob/main/SETUP.md#choose-your-model">setup guide</a> to choose your placement, enable the plugin and pair your private conversation. Your gateway address and credentials stay off this site.</p>
+      <h3>3. Start a project in chat</h3>
+      <div class="snippet"><pre id="chat"><code>/harper new fieldnotes</code></pre><button data-copy="chat" aria-label="Copy first chat command">Copy</button></div>
+      <p>Answer Harper’s prompts. For a written result use <code>/harper files none</code>. For code changes select a Python unittest file. Read the <a href="https://github.com/saman-mb/harper-projects/blob/main/GUIDE.md">command examples</a>.</p>
+    </div>
+  </div>
 </section>
 </main>
-<footer class="wrap"><a class="brand" href="#top"><img src="mark.svg" width="30" height="30" alt="">Harper Projects</a><a href="https://github.com/saman-mb/harper-projects/blob/main/GUIDE.md">Commands</a><a href="https://github.com/saman-mb/harper-projects/blob/main/LICENSE">Apache 2.0</a><a href="https://github.com/saman-mb/harper-projects/issues">Report an issue <svg aria-hidden="true"><use href="#out"/></svg></a></footer>
-</div>
+<footer class="wrap"><a class="brand" href="./"><img src="mark.svg" width="26" height="26" alt="">Harper Projects</a><span>Independent project by <a href="https://github.com/saman-mb">saman-mb</a></span><a href="https://github.com/saman-mb/harper-projects/issues">Report an issue ↗</a></footer>
 </body>
 </html>
