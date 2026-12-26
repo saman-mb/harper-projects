@@ -1,0 +1,6 @@
+name: harper-projects
+version: 2.0.0
+description: Private project scopes, approvals and decision briefs for Harper.
+kind: standalone
+provides_hooks:
+  - pre_llm_call

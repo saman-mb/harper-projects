@@ -1,0 +1,7 @@
+Harper Projects
+https://github.com/saman-mb/harper-projects
+
+transport.py includes code from Cuttle, distributed under Apache-2.0.
+https://github.com/saman-mb/cuttle
+The local transport and selected plain-text validation helpers are bundled
+here with per-call role instructions and standalone error handling.

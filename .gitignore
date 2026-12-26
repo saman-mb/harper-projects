@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.DS_Store
+.ruff_cache/
+.env*
+*.log
+*.key
+*.db*
+*.sqlite*
+*.plist
+private/
+route.json
+archive-path
+hermes-python
+python
