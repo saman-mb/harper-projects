@@ -159,7 +159,12 @@ def model_call(role, payload, remaining, permit):
     identity = ""
     if profile:
         identity = (HERE / "roles" / f"{profile}.md").read_text()[:2000] + "\n"
-    instruction = team_text(LOCAL_ROLES + identity + ROLE[role]) + " " + COMMON
+    if role == "intake":
+        from dialogue import INTAKE
+
+        instruction = INTAKE
+    else:
+        instruction = team_text(LOCAL_ROLES + identity + ROLE[role]) + " " + COMMON
     try:
         answer, usage = bot(payload, remaining, instruction=instruction, permit=permit)
     except Blocked as e:
@@ -236,13 +241,13 @@ def run(team, j, ask=None):
         (workspace / "plan.md").write_text(plan)
         require(
             not plan.lstrip("#* ").upper().startswith("HOLD"),
-            "Coordinator needs input. See /harper plan",
+            "Coordinator needs input. See Ask to see the plan.",
         )
         verdict = infer("policy", dict(context, plan=plan))
         team.step(j, "Permission decision", verdict[:400])
         require(
             verdict.splitlines()[0].strip() == "ALLOW",
-            "Permission review held. " + verdict[:180] + " /harper revise",
+            "Permission review held. " + verdict[:180] + " Tell me what to change.",
         )
         diagnosis = ""
         for _ in range(2 - j["attempts"]):
@@ -316,14 +321,14 @@ def run(team, j, ask=None):
                     "ready",
                     "Review passed. "
                     + ("Tests passed. " if scope["test"] else "Written result. ")
-                    + "Open /harper result. Nothing applied.",
+                    + "Ask to see the result. Nothing applied.",
                 )
                 return
             diagnosis = review
         team.finish(
             j,
             "blocked",
-            "Checks did not pass. See /harper evidence and revise the brief.",
+            "Checks did not pass. See ask for the evidence and revise the brief.",
         )
     except Stop as e:
         team.finish(j, "blocked", str(e))

@@ -6,19 +6,13 @@ Give a local agent a project brief, define what counts as done and review the re
 
 A project can produce a written answer or a tested patch. You approve one milestone at a time. Nothing gets merged, published or sent to a third party by the project worker.
 
-## One example
+## Just talk to your coordinator
 
-Ask how Auto Mode works in your private chat or send `/harper automode`. Talk through the goal, then submit a [one-message brief](GUIDE.md#start-in-plain-language) or use these guided steps.
+In a [linked private Hermes conversation](SETUP.md#pair-the-phone), try this.
 
-```text
-/harper new fieldnotes
-/harper goal Draft a release note. The only change is offline search.
-/harper files none
-/harper done Two sentences. Say what changed and why it helps on a train.
-/harper limits No performance claims. No publishing.
-```
+> Start a project called Fieldnotes. Write two sentences about offline search for commuters. Keep it factual and don’t publish anything.
 
-Read the proposal, then send its exact `/harper go …` command. Use `/harper brief` to see what needs a decision. A project stays idle until approved.
+The coordinator proposes a goal, success criteria and limits. Reply “Make it one sentence” to revise, or “Yes, go ahead” directly under the proposal. Ask “How’s it going?” or “Show me the result” when you want an update. The [guide](GUIDE.md) also covers the optional manual controls.
 
 ## Who does what
 

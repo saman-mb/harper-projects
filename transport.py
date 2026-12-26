@@ -36,7 +36,7 @@ def status():
     try:
         return json.loads(
             subprocess.check_output(
-                ["cuttle", "status", "--json"], stderr=subprocess.DEVNULL, timeout=6
+                ["cuttle", "status", "--json"], stderr=subprocess.DEVNULL, timeout=15
             )
         )
     except (subprocess.SubprocessError, OSError, ValueError):
@@ -172,6 +172,10 @@ def _content(message):
     return value
 
 
+class _NoSlot(Blocked):
+    """The scheduler explicitly refused admission before running inference."""
+
+
 class Local:
     def __init__(self, route, key, probe=status):
         self.route, self.key, self.probe = route, key, probe
@@ -180,6 +184,15 @@ class Local:
         self, brief, remaining, *, instruction, stream=False, permit=nullcontext
     ):
         deadline = time.monotonic() + min(remaining, 180)
+        for delay in (2, 4, 6, 8, 10, 12, 0):
+            try:
+                return self._request(brief, deadline, instruction, stream, permit)
+            except _NoSlot:
+                if not delay or time.monotonic() + delay + 15 >= deadline:
+                    raise
+                time.sleep(delay)
+
+    def _request(self, brief, deadline, instruction, stream, permit):
         self.route.check(self.probe())
         key = self.key()
         if not key or time.monotonic() >= deadline:
@@ -193,7 +206,7 @@ class Local:
             "model": self.route.alias,
             "stream": stream,
             "temperature": 0,
-            "max_tokens": 2048,
+            "max_tokens": 4096,
             "messages": [
                 {"role": "system", "content": instruction},
                 {"role": "user", "content": encode(brief)},
@@ -220,6 +233,14 @@ class Local:
                     "POST", "/v1/chat/completions", encode(payload).encode(), headers
                 )
             with client.getresponse() as reply:
+                if reply.status == 503:
+                    error = json.loads(reply.read(4096)).get("error", {})
+                    if error.get("type") in (
+                        "pool_unavailable",
+                        "queue_timeout",
+                        "capacity_exhausted",
+                    ):
+                        raise _NoSlot("No local slot available. Try again shortly.")
                 if (
                     reply.status != 200
                     or reply.getheader("x-cuttle-host") != self.route.host

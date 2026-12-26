@@ -66,7 +66,7 @@ class Conversation(unittest.TestCase):
         ):
             response = self.ask(text)
             self.assertEqual(response["action"], "block")
-            for word in ("Auto Mode", "Robin", "Sky", "Ellis", "/harper go", "patch"):
+            for word in ("Auto Mode", "Robin", "Sky", "Ellis", "Say yes", "patch"):
                 self.assertIn(word, response["message"])
         self.assertIn("Auto Mode", self.cmd("automode"))
         self.assertIsNone(self.ask("Fix the automatic layout"))
@@ -75,7 +75,7 @@ class Conversation(unittest.TestCase):
 
     def test_coach_never_grants(self):
         result = self.ask("Start a new project called notes for offline search.")
-        self.assertIn("/harper draft", result["context"])
+        self.assertIn("ordinary language", result["context"])
         self.assertIsNone(self.app.claim())
         self.assertEqual(self.app.all(), [])
         self.assertIn("context", self.ask("Can you run Auto Mode for a new project?"))

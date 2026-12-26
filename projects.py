@@ -74,9 +74,9 @@ def team_text(template):
 
 def automode():
     return team_text(
-        "Auto Mode is our local project workflow in Hermes. Harper coordinates, Remy drafts a report or patch, and Eden checks the result against your definition of done.\n\n"
-        "We agree on the goal, files, success criteria and limits. Only your /harper go approval starts a milestone. The worker can try one repair in a private copy. You decide what to apply. It never enables blanket tool approvals.\n\n"
-        "Tell me the outcome you want, or send /harper new NAME. Use /harper brief for actual project status."
+        "Auto Mode lets you give the team a goal in ordinary language. Harper coordinates, Remy drafts a report or patch, and Eden checks it against your definition of done.\n\n"
+        "In your linked private chat, tell me what you want. I’ll suggest what success looks like and ask about any important gaps. Say yes to the proposed milestone or tell me what to change.\n\n"
+        "You can ask for progress, pause the work or review the result. Edits stay in a private copy. You decide what to apply."
     )
 
 

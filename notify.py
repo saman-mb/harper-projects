@@ -23,7 +23,7 @@ def send():
         return "unlinked"
     message = (
         f"Local project update. Tell the owner in one sentence that {name} is {state}. "
-        f"Include the command /harper use {name} for review. No tools or follow-up actions."
+        f"Invite them to say ‘show me the result for {name}’ if ready, or ‘show me the evidence for {name}’ otherwise. No commands, tools or follow-up actions."
     )
     receipt = deliver_to_live_owner(home, owner, message, delivery_id=ident)
     return receipt.get("status", "unknown")

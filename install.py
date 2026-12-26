@@ -85,6 +85,7 @@ def publish(home, route, hermes_python):
             "projects.py",
             "worker.py",
             "channel.py",
+            "dialogue.py",
             "notify.py",
             "runner.py",
             "transport.py",

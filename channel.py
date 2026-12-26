@@ -28,6 +28,13 @@ def dispatch(app, req):
     # A general explanation contains no project or pairing state.
     if op in ("automode", "auto-mode") or (op == "auto" and arg.lower() == "mode"):
         return automode()
+    chat = op == "conversation"
+    if chat and not (
+        req.get("owner_chat") is True
+        and req.get("mobile") is True
+        and req.get("submission")
+    ):
+        return "[pass]"
     with app.tx():
         if req["mobile"]:
             # Only the verified local owner conversation can see aggregate
@@ -55,7 +62,7 @@ def dispatch(app, req):
                 app.put("generation", secrets.token_hex(20))
                 return "Private chat linked. /harper projects"
             if app.get("paired") != actor or op in ("pair", "revoke"):
-                return PAIR
+                return "[pass]" if chat else PAIR
             actor = digest([actor, app.get("generation")])
         elif op == "pair" and not arg:
             code = secrets.token_hex(10)
@@ -69,6 +76,10 @@ def dispatch(app, req):
             for key in ("paired", "generation", "invite", "expires"):
                 app.put(key, "")
             return "Phone access revoked. Active work is unchanged."
+    if chat:
+        from dialogue import respond
+
+        return respond(app, actor, req) or "[pass]"
     return app.command(actor, text)
 
 

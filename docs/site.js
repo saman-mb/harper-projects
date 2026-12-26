@@ -2,12 +2,12 @@ const examples = {
   patch: [
     ["Brief approved", "Fix addition in calc.py", "Make add(3, 2) return 5. Only change the arithmetic operator. Leave the tests untouched.", "See the patch"],
     ["Private workspace", "Remy changes one operator", ["− return a - b", "+ return a + b"], "See the review"],
-    ["Ready for your review", "Eden checks the patch", "Three tests passed, including the negative number case. The signature and tests are unchanged. Inspect the diff with /harper diff before applying it yourself.", "Start over"]
+    ["Ready for your review", "Eden checks the patch", "Three tests passed, including the negative number case. The signature and tests are unchanged. Ask Harper to show the patch before applying it yourself.", "Start over"]
   ],
   note: [
     ["Brief approved", "Announce offline search", "Write two sentences explaining what changed and why it helps on a train. No performance claims or publishing.", "Read the draft"],
     ["Draft ready", "Remy writes the release note", "You can now search your saved notes offline. On the train, find your meeting details even when the signal drops.", "See the review"],
-    ["Ready for your review", "Eden checks the copy", "Two sentences cover offline search and a use case on the train. No speed claims. Review the draft with /harper result before you publish.", "Start over"]
+    ["Ready for your review", "Eden checks the copy", "Two sentences cover offline search and a use case on the train. No speed claims. Ask Harper to show the result before you publish.", "Start over"]
   ]
 };
 

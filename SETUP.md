@@ -73,11 +73,17 @@ uv run --no-project --managed-python --python 3.14 python -IB tests/smoke.py
 1. Use your existing private connection to the Hermes gateway. If you use a VPN, keep it connected. Enter your own gateway URL and the Hermes sign-in method you already use. The GitHub Pages site cannot sign you in.
 2. Open the pinned default Bot Chat. Run `~/.local/bin/harper-pair` in a private interactive Mac terminal or SSH session.
 3. Paste the one-time `/harper link …` command into that chat within five minutes. Treat it like a password. The next link replaces the previous pairing.
-4. Send `/harper brief`, then follow the [first project example](GUIDE.md#your-first-brief). The phone link is separate from the gateway login.
+4. Ask “Which projects have Auto Mode enabled?” and follow the [conversation example](GUIDE.md#start-in-plain-language). The phone link is separate from the gateway login.
 
 The verified private owner Bot Chat can ask about Auto Mode activity before pairing. It gets counts only. Project names, briefs and controls require a linked mobile chat. Other unlinked mobile sessions receive pairing instructions.
 
 To unlink, run `~/.local/bin/harper-pair revoke` in the terminal. Cancel any work you want stopped before revoking. If Hermes replaces the pinned session, link the new one. Use `/harper alerts off` to silence project notices. Chat delivery is best effort. Check the brief for decisions even if the phone shows no notification.
+
+## Natural conversations
+
+Link the default private Bot Chat once. It handles ordinary project requests and decisions without command syntax. This depends on Hermes providing native submission metadata. Unsupported or unlinked clients retain manual controls. To check that your conversation is recognized, ask to start a small project. A review card should appear before work can start. Never treat free-form model output as confirmation.
+
+A short-lived proposal can use the names of eligible files in an explicitly mentioned local repository. When assembling a proposal the local controller validates the selected files and fingerprints their contents. It sends the model the brief, relevant project context and file inventory. The worker receives the selected source contents only after approval. Drafts, approval receipts and project records are stored locally. Removing a phone link prevents further approvals from that chat.
 
 ## Privacy and trust
 

@@ -2,19 +2,21 @@
 
 [Setup](SETUP.md) · [Walkthrough](https://saman-mb.github.io/harper-projects/)
 
-Use the default private conversation in Hermes. Send one command per message. You can talk through the work first and ask Harper to suggest a goal or a testable definition of done. Only the project commands change the queue.
-
 ## Start in plain language
 
-Ask “How does Auto Mode work?” or send `/harper automode` for a short explanation of the local workflow. Describe the result you want and ask the coordinator to help define success. You can submit the agreed brief for a new project in one message.
+Use the [linked private default Bot Chat](SETUP.md#pair-the-phone). An ordinary message is enough.
 
-```text
-/harper draft fieldnotes :: Describe offline search :: none :: Two sentences with a train example :: No performance claims
-```
+> I want you to manage a new project called Fieldnotes. Draft a release note for offline search. Two sentences, for commuters. No performance claims or publishing.
 
-The five fields are name, goal, files, definition of done and limits. Use `::` only between fields. For code use a files field such as `calc.py | - | test_calc.py`. The proposal still needs the owner's separate approval. A conversation alone cannot start work.
+The coordinator asks about missing decisions or returns a review card. Reply with a correction or say “Yes, go ahead” directly below the card. Only that reply starts the milestone. A different conversation, expired card or changed inputs require fresh review. You can say “Show me the proposal” to return to a current card.
 
-The guided example below is an alternative way to create the same project. Choose one method per new name.
+Ask “How’s it going?”, “Pause Fieldnotes”, “Resume it”, “Cancel Fieldnotes”, “Show me the evidence” or “Show me the result”. To record acceptance, reply directly to the displayed result. Nothing gets applied to your working tree. If the chat contains multiple possible targets, name the project in the request.
+
+This workflow requires a direct interactive message in the linked local Bot Chat. General questions, notifications, remote messaging platforms and agent-generated content do not authorize work. Model-assisted intake uses the configured local route. It keeps a short conversation for the draft and can inspect eligible source filenames in named local project folders. No model has an approval tool.
+
+## Optional manual controls
+
+The following commands remain available for users who prefer step-by-step entry.
 
 ## Your first brief
 

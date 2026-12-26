@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -150,7 +151,7 @@ def _run(req):
             input=json.dumps(req),
             text=True,
             capture_output=True,
-            timeout=24,
+            timeout=55 if req.get("command") == "conversation" else 24,
             env=env,
             cwd=live,
         )
@@ -208,6 +209,45 @@ def activity_question(text):
     )
 
 
+def native_turn(history, message):
+    """A direct local user submission, never a model, hook replay or internal delivery."""
+    if (
+        not isinstance(history, list)
+        or not history
+        or not isinstance(history[-1], dict)
+    ):
+        return None
+    row = history[-1]
+    meta = row.get("display_metadata")
+    if (
+        row.get("role") != "user"
+        or row.get("content") != message
+        or row.get("display_kind")
+        or not isinstance(meta, dict)
+        or set(meta) != {"gateway_input_owner", "submission_id"}
+        or not all(isinstance(v, str) and v for v in meta.values())
+        or not row.get("platform_message_id")
+        or not isinstance(row.get("timestamp"), (int, float))
+        or not -10 <= time.time() - row["timestamp"] <= 300
+        or len(message.encode()) > 5000
+        or message.lstrip().startswith("/")
+    ):
+        return None
+    prior = history[-2] if len(history) > 1 and isinstance(history[-2], dict) else {}
+    previous = (
+        prior.get("content")
+        if prior.get("role") == "assistant" and not prior.get("tool_calls")
+        else ""
+    )
+    return {
+        "submission": meta["submission_id"],
+        "message": message,
+        "previous": hashlib.sha256(
+            (previous.strip() if isinstance(previous, str) else "").encode()
+        ).hexdigest(),
+    }
+
+
 def before(
     user_message="",
     session_id="",
@@ -221,6 +261,13 @@ def before(
         return None
     text = " ".join(user_message.lower().replace("’", "'").split()).rstrip(" ?.!")
     text = re.sub(r"\bauto[ -]?mode\b", "automode", text)
+    # A greeting or spoken name can precede a question. Keep the original
+    # submission intact for any turn that might change project state.
+    text = re.sub(
+        r"^(?:(?:hey|hi|ok|okay) )?[\w'’-]+, +(?=what|which|do |are |any |show |list |how |is )",
+        "",
+        text,
+    )
     activity = activity_question(text)
     status = text in SUMMARY | {
         "projects",
@@ -228,19 +275,28 @@ def before(
         "what projects do we have",
         "what's waiting on me",
     }
+    if not status and not activity and _value(platform) == "local" and source is None:
+        turn = native_turn(_.get("conversation_history"), user_message)
+        if turn:
+            owner = _actor(platform, session_id, None, sender_id, read_hook=True)
+            if owner and owner["owner_chat"]:
+                reply = _run(dict(owner, command="conversation", **turn))
+                if reply and reply != "[pass]":
+                    return {"action": "block", "message": reply}
     if not (status or activity) and not re.search(
         r"\b(automode|projects?|/harper)\b", text
     ):
         return None
     # The Hermes pre-LLM hook supplies a sender ID without a source object.
-    # Only constant read requests are allowed. A full mobile brief still needs pairing.
+    # Generic hooks below only serve read requests. Full briefs require pairing.
     who = _actor(platform, session_id, source, sender_id, read_hook=True)
     if not who:
         return None
     if activity:
         return {"action": "block", "message": _run(dict(who, command="activity"))}
     if status:
-        return {"action": "block", "message": _run(dict(who, command="brief"))}
+        response = _run(dict(who, command="brief"))
+        return {"action": "block", "message": response.split("\n/")[0]}
     about = _run(dict(who, command="automode"))
     if about == UNAVAILABLE:
         return None
@@ -257,10 +313,7 @@ def before(
     return {"context": about + "\n" + COACH}
 
 
-COACH = """This is the custom workflow on this installation. Distinguish it from native Hermes workspaces, scheduled jobs and tool permissions. Use these local facts for questions about our setup. Answer workload questions only from live activity. If live activity is unavailable suggest /harper activity. Do not guess status from history or use tools for project control.
-For onboarding, take the user's brief in ordinary language. Reuse the conversation, propose a concrete definition of done and ask only for missing material decisions. When ready give ONE line the owner can send:
- /harper draft NAME :: GOAL :: FILES :: DONE :: LIMITS
-Use a short lowercase name. FILES is none for a written answer with no sources, or EDIT | READ | TEST relative to ~/dev/NAME. Use - for empty groups. Edits require an existing test_*.py unittest. Do not invent files. The owner submits the proposal and approves it separately. Never generate a go code or claim a task was started."""
+COACH = """The built-in project assistant handles ordinary language in the linked, private owner chat. Discuss the outcome without asking the owner to type commands. Do not ask for internal syntax, project IDs, approval codes or terminal access. Ask one important question when scope is unclear. Only a genuine owner reply to the assistant's review card starts work. Never generate an approval, simulate execution, assume status, use tools to manage the queue or promise a run that has not been confirmed."""
 
 
 def register(ctx):
