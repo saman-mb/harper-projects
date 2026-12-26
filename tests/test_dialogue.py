@@ -111,8 +111,9 @@ class Dialogue(unittest.TestCase):
     def start_auto(self):
         card = self.propose()
         self.assertIn("Auto Mode", card)
-        self.assertIn("24 hours", card)
-        self.assertIn("6 milestones", card)
+        self.assertIn("until", card)
+        self.assertNotIn("6 milestones", card)
+        self.assertNotIn("24 hours", card)
         self.assertIn("queued", self.ask("yes"))
         return self.app.claim()
 
@@ -136,7 +137,7 @@ class Dialogue(unittest.TestCase):
 
     def test_one_approval_through_reviewed_milestones(self):
         job = self.start_auto()
-        self.assertGreater(job["until"], time.time() + 23 * 3600)
+        self.assertIsNone(job["until"])
         r = self.deliver(job)
         self.assertEqual(r["state"], "queued")
         self.assertIn("2", self.ask("How's it going?"))
@@ -214,7 +215,7 @@ class Dialogue(unittest.TestCase):
         self.assertEqual(r["state"], "blocked")
         self.assertEqual(r["calls"], 4)
 
-    def test_transient_delay_consumes_budget_and_can_be_paused(self):
+    def test_transient_delay_records_request_and_can_be_paused(self):
         job = self.start_auto()
         import transport
 
@@ -232,14 +233,129 @@ class Dialogue(unittest.TestCase):
             self.assertEqual(again["calls"], 1)
             self.assertEqual(again["until"], job["until"])
 
-    def test_auto_bounds_and_expiry(self):
-        j = self.start_auto()
-        for n in range(6):
-            r = self.deliver(j, draft=f"Draft {n}.")
-            j = self.app.claim()
-        self.assertIsNone(j)
-        self.assertEqual(r["state"], "blocked")
-        self.assertIn("limit", r["summary"])
+    def test_keep_going_past_six_milestones_and_thirty_days(self):
+        job = self.start_auto()
+        now = time.time()
+        for n in range(10):
+            with patch("time.time", return_value=now + (n + 1) * 4 * 86400):
+                self.assertTrue(self.app.live(job))
+                self.assertIn("1 running", self.app.activity(names=True))
+                r = self.deliver(job, draft=f"Verified increment {n}.")
+                self.assertEqual("queued", r["state"])
+                self.assertEqual(12, projects.calls_left(r))
+                self.assertEqual(
+                    0, self.app.db.execute("select count(*) from notices").fetchone()[0]
+                )
+                job = self.app.claim()
+                self.assertIsNotNone(job)
+        with patch("time.time", return_value=now + 41 * 86400):
+            self.assertIn("paused", self.ask("pause that"))
+        with patch("time.time", return_value=now + 80 * 86400):
+            self.app.recover()
+            self.assertIsNone(self.app.claim())
+            self.assertIn("1 paused", self.app.activity(names=True))
+            self.assertIn("queued", self.ask("resume it"))
+            job = self.app.claim()
+            self.assertEqual(40, job["calls"])
+            self.assertEqual(10, len(job["auto"]["completed"]))
+            self.assertIn("increment 9", self.app.checkpoint(job)["candidate"])
+            self.assertEqual("ready", self.deliver(job, "PASS", "Complete.")["state"])
+            self.assertIsNone(self.app.claim())
+            self.assertEqual(
+                1, self.app.db.execute("select count(*) from notices").fetchone()[0]
+            )
+
+    def test_explicit_eight_step_review_and_independent_request_timeouts(self):
+        self.spec["milestones"] = [f"Check section {n}" for n in range(8)]
+        card = self.ask(
+            "Start Auto Mode on notes. Write a guide with eight separately reviewed stages."
+        )
+        self.assertIn("Check section 7", card)
+        self.assertIn("queued", self.ask("yes"))
+
+        def model(role, ctx, remaining, permit):
+            self.assertGreater(remaining, 0)
+            self.assertLessEqual(remaining, 180)
+            return {
+                "plan": "Review",
+                "policy": "ALLOW",
+                "report": ctx["required_step"],
+                "review": "PASS\nStep checked.",
+            }[role], 20
+
+        self.model.side_effect = model
+        for n in range(8):
+            job = self.app.claim()
+            self.assertIsNotNone(job)
+            worker.run(self.app, job)
+            self.assertEqual(
+                self.app.record("notes")["state"], "ready" if n == 7 else "queued"
+            )
+        self.assertIsNone(self.app.claim())
+
+    def test_restart_after_month_does_not_require_new_approval(self):
+        job = self.start_auto()
+        self.deliver(job)
+        self.app.claim()
+        now = time.time() + 31 * 86400
+        with patch("time.time", return_value=now):
+            self.app.recover()
+            self.assertEqual("queued", self.app.record("notes")["state"])
+        with patch("time.time", return_value=now + 901):
+            self.assertEqual(
+                "ready", self.deliver(self.app.claim(), "PASS", "Final.")["state"]
+            )
+
+    def test_busy_then_interrupted_worker_resumes_when_capacity_returns(self):
+        import transport
+
+        job = self.start_auto()
+        now = time.time()
+        self.model.side_effect = transport.Busy("No slot")
+        for n in range(5):
+            with patch("time.time", return_value=now + n * 3600):
+                worker.run(self.app, job if not n else self.app.claim())
+        with patch("time.time", return_value=now + 5 * 3600):
+            self.assertIsNotNone(self.app.claim())
+            self.app.recover()
+            self.assertEqual("queued", self.app.record("notes")["state"])
+        with patch("time.time", return_value=now + 6 * 3600):
+            self.assertEqual(
+                "ready",
+                self.deliver(self.app.claim(), "PASS\nChecked.", "Final result.")[
+                    "state"
+                ],
+            )
+
+    def test_queued_project_goes_before_another_projects_next_step(self):
+        job = self.start_auto()
+        older = dict(job, name="other", state="queued", until=time.time() + 1200)
+        older.pop("auto")
+        self.app.save(older)
+        self.deliver(job)
+        self.assertEqual(self.app.claim()["name"], "other")
+        self.assertEqual(self.app.claim()["name"], "notes")
+
+    def test_continuous_work_until_done_is_not_external_monitoring(self):
+        self.spec["goal"] = "Run continuously until the release notes are complete"
+        self.assertIn(
+            "Shall I start",
+            self.ask("Start auto on notes, run continuously until complete"),
+        )
+        self.assertIn("queued", self.ask("yes"))
+        self.assertIsNone(self.app.claim()["until"])
+
+    def test_legacy_timed_job_never_upgraded(self):
+        job = self.start_auto()
+        deadline = time.time() + 100
+        r = self.app.record("notes")
+        r["until"] = deadline
+        r["auto"]["policy"] = {"hours": 24, "milestones": 6, "calls": 12, "attempts": 2}
+        self.app.save(r)
+        with patch("time.time", return_value=deadline + 1):
+            self.assertFalse(self.app.live(job))
+            self.assertIsNone(self.app.claim())
+            self.assertEqual(self.app.record("notes")["state"], "expired")
 
     def test_auto_code_tests_and_cumulative_patch(self):
         repo = self.app.dev / "notes"
@@ -280,7 +396,7 @@ class Dialogue(unittest.TestCase):
         self.assertIn("+b=1", self.last)
         self.assertEqual(f.read_text(), "a=0\nb=0\n")
 
-    def test_idle_auto_after_deadline_and_legacy_proposal(self):
+    def test_unversioned_proposal_is_not_a_continuous_grant(self):
         self.propose()
         key = next(
             k
@@ -293,12 +409,6 @@ class Dialogue(unittest.TestCase):
         self.app.put(key, json.dumps(legacy))
         self.assertIn("no longer", self.ask("yes"))
         self.assertFalse(self.app.all())
-        job = self.start_auto()
-        self.deliver(job)
-        with patch("time.time", return_value=job["until"] + 1):
-            self.assertIsNone(self.app.claim())
-        self.assertEqual(self.app.record("notes")["state"], "expired")
-        self.assertIsNone(self.app.claim())
 
     def test_checkpoint_integrity(self):
         job = self.start_auto()
@@ -326,23 +436,29 @@ class Dialogue(unittest.TestCase):
         self.assertEqual(self.app.record("notes")["calls"], 3)
         self.assertIsNone(self.app.claim())
 
-    def test_repeated_capacity_exhaustion_holds(self):
+    def test_capacity_waits_indefinitely_without_burning_the_call_budget(self):
         import transport
 
-        j = self.start_auto()
-        self.model.side_effect = transport.Busy()
-        for n in range(4):
-            worker.run(self.app, j)
-            self.assertIsNone(self.app.claim())
-            with patch("time.time", return_value=time.time() + 3600):
-                j = self.app.claim()
-        self.assertIsNone(j)
-        r = self.app.record("notes")
-        self.assertEqual(r["state"], "blocked")
-        self.assertEqual(r["calls"], 4)
+        job = self.start_auto()
+        self.model.side_effect = transport.Busy("No local slot")
+        now = time.time()
+        for n in range(18):
+            with patch("time.time", return_value=now + n * 7200):
+                if n:
+                    job = self.app.claim()
+                worker.run(self.app, job)
+                self.assertIsNone(self.app.claim())
+                r = self.app.record("notes")
+                self.assertEqual("queued", r["state"])
+                self.assertEqual(12, projects.calls_left(r))
+                self.assertGreaterEqual(r["retry_at"] - time.time(), 60)
         self.assertEqual(
-            self.app.db.execute("select count(*) from notices").fetchone()[0], 1
+            0, self.app.db.execute("select count(*) from notices").fetchone()[0]
         )
+        with patch("time.time", return_value=now + 3 * 86400):
+            self.assertEqual(
+                "ready", self.deliver(self.app.claim(), "PASS", "Ready now.")["state"]
+            )
 
     def test_ordered_reviews_cannot_be_skipped_by_a_pass(self):
         stages = [

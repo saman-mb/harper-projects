@@ -30,7 +30,7 @@ The roles use separate prompts on the same local model. A separate permission pa
 ## What runs locally
 
 - One SQLite queue, two active project slots, one model request at a time.
-- A 30-minute window to approve a goal. Auto Mode runs up to six milestones over 24 hours, with 12 local model calls and one repair per milestone. Manual single runs retain the 30-minute limit.
+- Approve a proposal within 30 minutes. Auto Mode then works until the goal is verified, you stop it or a blocker needs your decision. There is no project deadline or milestone cap. Each milestone allows 12 local model calls and one repair. Manual single runs retain their 30-minute limit.
 - Per-project notes, accepted goal summaries, versioned local artifacts and an activity log.
 - A pinned Cuttle placement. The worker stops if it cannot confirm the route. It has no cloud fallback.
 - A macOS LaunchAgent, a Hermes command plugin and optional decision notices in the paired Bot Chat.

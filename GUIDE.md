@@ -28,7 +28,7 @@ Once you approve the goal, the Mac checks the local queue every few seconds. Kee
 
 Harper chooses the next useful milestone. If you requested separate reviews, the proposal lists those steps and the queue enforces their order. Remy produces a cumulative draft or candidate patch. Eden checks the new work against your original criteria, including previous work. A verified increment with specific remaining work goes back into the queue with the reviewed draft and feedback. The team can repair an unsuccessful attempt once. Only a review of the full goal can finish the job. A result or a hold goes to your decision inbox. Phone delivery depends on the paired chat being available.
 
-Each new chat approval covers up to six milestones over 24 hours. Each milestone allows 12 local calls, including retries, and two attempts. A busy model or interrupted worker can retry after one, five and fifteen minutes, within the same budget. A pause keeps the deadline. Repeated outputs, changed files or routing, missing permission, failed checks or exhausted limits stop progress. Ask what happened or request the evidence. Agree to a new scope if more work is needed.
+You have 30 minutes to approve a proposal. Once approved, Auto Mode has no project deadline or milestone limit. Pausing preserves your progress and the remaining allowance for that step. Each milestone allows 12 local model calls and one repair. When the model is busy, the worker retries after one minute, then five, then every 15 minutes. A request refused before inference uses no model allowance. Restart recovery has three retries per step. Repeated outputs, changed inputs or routing, missing permission, failed checks or an exhausted step allowance stop progress for review. Ask what happened or request the evidence.
 
 The team stops at the agreed outcome. It never invents follow-on projects or applies a patch. A fresh goal needs a new agreement. Manual approvals and existing jobs retain their original limits.
 
@@ -78,7 +78,7 @@ Choose at most four editable files, twelve files overall, 48,000 bytes per input
 | `/harper evidence` | See the recent checks and review for this revision. |
 | `/harper result`, `/harper diff` | Inspect the output. Append a page number for longer results. |
 | `/harper path` | Find the artifact directory on the Mac. |
-| `/harper pause`, `/harper resume`, `/harper cancel` | Control the selected job. An in-flight call can finish. A pause keeps the original deadline and budget. |
+| `/harper pause`, `/harper resume`, `/harper cancel` | Control the selected job. An in-flight call can finish. Pausing preserves the remaining budget. A timed manual run keeps its original deadline. |
 | `/harper history`, `/harper version 1` | Check recent activity or preview an earlier verified result. |
 | `/harper memory` | Read the saved notes and summaries of accepted goals. |
 | `/harper next GOAL` | Start the next milestone and specify its own files, checks and limits. |

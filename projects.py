@@ -22,11 +22,12 @@ STEPS = {
     "done": "How will you recognise success? Include a concrete example or a near miss.",
     "limits": 'What should stay unchanged? Use "none" for the standard limits.',
 }
-GOAL_POLICY = {"milestones": 6, "hours": 24, "calls": 12, "attempts": 2}
+LEGACY_POLICY = {"milestones": 6, "hours": 24, "calls": 12, "attempts": 2}
+GOAL_POLICY = {"duration": "until_done", "calls": 12, "attempts": 2}
 GOAL_TERMS = (
-    f"Auto Mode · up to {GOAL_POLICY['milestones']} milestones in {GOAL_POLICY['hours']} hours. "
+    "Auto Mode · no project deadline or milestone cap. "
     f"Up to {GOAL_POLICY['calls']} local calls and one repair per milestone. "
-    "I’ll continue after each verified step until the goal is met or I need your decision. "
+    "I’ll continue after each verified step until the goal is verified, you stop me or I need your decision. "
     "Nothing will be applied, published or sent externally."
 )
 RULES = "Local model only · 30 min · 12 model calls · 1 repair. Private copies only. No repo writes, network from tests, publishing or paid fallback. Decision notices in the paired chat."
@@ -83,7 +84,7 @@ def automode():
     return team_text(
         "Auto Mode lets you give the team a goal in ordinary language. Harper coordinates, Remy drafts a report or patch, and Eden checks it against your definition of done.\n\n"
         "In your linked private chat, tell me what you want. I’ll suggest what success looks like and ask about any important gaps. Say yes to the goal once or tell me what to change. I’ll pick the next step after each review and bring you the finished work or a decision.\n\n"
-        "A project can run for up to 24 hours and six milestones. Ask for progress, pause or resume whenever you like. Edits stay in a private copy. You decide what to apply."
+        "Once approved, I keep working until the goal is verified, you stop me or I need your decision. Ask for progress, pause or resume whenever you like. Edits stay in a private copy. You decide what to apply."
     )
 
 
@@ -248,11 +249,20 @@ def progress(r):
     return f"Step {len(r['auto']['completed']) + 1} · "
 
 
+def grant_open(r, now):
+    deadline = r["until"]
+    if deadline is None:
+        return r.get("auto", {}).get("policy") == GOAL_POLICY
+    return deadline > now
+
+
 def calls_left(r):
     auto = r.get("auto")
     if not auto:
         return 12 - r["calls"]
-    return auto["policy"]["calls"] - (r["calls"] - auto["start_calls"])
+    return auto["policy"]["calls"] - (
+        r["calls"] - auto["start_calls"] - auto.get("refusals", 0)
+    )
 
 
 def budget_left(r):
@@ -373,6 +383,9 @@ class Projects:
         )
 
     def save(self, r, kind="", notice=False):
+        # Return to the back of the queue after each verified step.
+        if r["state"] == "queued":
+            r["queued_at"] = time.time()
         self.db.execute(
             "insert or replace into projects values(?,?)", (r["name"], json.dumps(r))
         )
@@ -400,7 +413,7 @@ class Projects:
             if state == "archived":
                 continue
             tracked = True
-            if state in groups and record["until"] > now:
+            if state in groups and grant_open(record, now):
                 groups[state].append(record["name"])
         if not tracked:
             return "No projects are tracked. Auto Mode is idle."
@@ -613,7 +626,7 @@ class Projects:
             # Only a new chat agreement can opt into project-wide authority.
             # Legacy grants and manual one-off runs keep their original limits.
             if continuous:
-                r["until"] = time.time() + 3600 * GOAL_POLICY["hours"]
+                r["until"] = None
                 r["auto"] = dict(
                     completed=[],
                     start_calls=0,
@@ -651,7 +664,7 @@ class Projects:
         if op in ("pause", "cancel", "resume"):
             if op == "resume":
                 require(
-                    s == "paused" and r["until"] > time.time(),
+                    s == "paused" and grant_open(r, time.time()),
                     "No valid pause. Use /harper revise.",
                 )
                 require(
@@ -754,10 +767,11 @@ class Projects:
             r = self.record(job["name"])
             auto = r["auto"]
             history = auto["completed"]
-            require(
-                len(history) + 1 < GOAL_POLICY["milestones"],
-                "Milestone limit reached. Review the progress before continuing.",
-            )
+            if auto["policy"] == LEGACY_POLICY:
+                require(
+                    len(history) + 1 < LEGACY_POLICY["milestones"],
+                    "Milestone limit reached. Review the progress before continuing.",
+                )
             fingerprint = digest(candidate.strip())
             require(
                 all(item["result"] != fingerprint for item in history),
@@ -770,7 +784,7 @@ class Projects:
             history.append(
                 dict(epoch=job["epoch"], result=fingerprint, proof=digest(payload))
             )
-            auto.update(start_calls=r["calls"], retries=0)
+            auto.update(start_calls=r["calls"], retries=0, refusals=0)
             r.update(
                 state="queued",
                 attempts=0,
@@ -779,17 +793,20 @@ class Projects:
             self.log(r, "Milestone verified", review[:900])
             self.save(r, "continuing")
 
-    def _retry(self, r, reason):
+    def _retry(self, r, reason, *, capacity=False):
         if not r.get("auto") or not budget_left(r):
             return False
         auto = r["auto"]
         delays = (60, 300, 900)
-        if auto["retries"] >= len(delays):
+        # Capacity waits do not consume recovery attempts after a restart.
+        index = auto["refusals"] - 1 if capacity else auto["retries"]
+        if index >= len(delays) and not capacity:
             return False
-        when = time.time() + delays[auto["retries"]]
-        if when >= r["until"]:
+        when = time.time() + delays[min(index, len(delays) - 1)]
+        if r["until"] is not None and when >= r["until"]:
             return False
-        auto["retries"] += 1
+        if not capacity:
+            auto["retries"] += 1
         r.update(
             state="queued", retry_at=when, summary=reason + " I’ll retry automatically."
         )
@@ -801,10 +818,14 @@ class Projects:
             if not self.live(job):
                 return
             r = self.record(job["name"])
-            # Explicit pre-admission capacity refusal. Calls remain charged.
+            # Keep the request count for audit. A refused request ran no inference.
+            capacity = r["until"] is None
+            if capacity:
+                auto = r["auto"]
+                auto["refusals"] = auto.get("refusals", 0) + 1
             if drafting and r.get("auto"):
                 r["attempts"] -= 1
-            if not self._retry(r, "Waiting for local capacity."):
+            if not self._retry(r, "Waiting for local capacity.", capacity=capacity):
                 r.update(
                     state="blocked",
                     summary="Local capacity still unavailable. Please review.",
@@ -827,16 +848,18 @@ class Projects:
         with self.tx():
             now = time.time()
             for r in self.all():
-                if (
-                    r["state"] in ("queued", "running", "paused", "proposed")
-                    and r["until"] <= now
-                ):
+                if r["state"] in (
+                    "queued",
+                    "running",
+                    "paused",
+                    "proposed",
+                ) and not grant_open(r, now):
                     r.update(
                         state="expired",
                         summary="Approval expired. Review again before continuing.",
                     )
                     self.save(r, "expired", True)
-            for r in sorted(self.all(), key=lambda v: v.get("until", 0)):
+            for r in sorted(self.all(), key=lambda v: v.get("queued_at", 0)):
                 if (
                     r["state"] != "queued"
                     or r["name"] in exclude
@@ -844,7 +867,8 @@ class Projects:
                 ):
                     continue
                 r.pop("retry_at", None)
-                if r.get("auto") and r["auto"]["policy"] != GOAL_POLICY:
+                expected = GOAL_POLICY if r["until"] is None else LEGACY_POLICY
+                if r.get("auto") and r["auto"]["policy"] != expected:
                     r.update(
                         state="blocked",
                         summary="Auto Mode limits changed. Please review.",
@@ -865,7 +889,7 @@ class Projects:
             r
             and r["state"] == "running"
             and r.get("epoch") == j["epoch"]
-            and r["until"] > time.time()
+            and grant_open(r, time.time())
         )
 
     def attempt(self, j):

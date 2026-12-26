@@ -254,7 +254,8 @@ def run(team, j, ask=None):
         if ask is None:
             with INFERENCE:
                 gate()
-                reply, tokens = model_call(role, ctx, j["until"] - time.time(), permit)
+                remaining = 180 if j["until"] is None else j["until"] - time.time()
+                reply, tokens = model_call(role, ctx, remaining, permit)
             team.step(j, title + " complete", str(tokens) + " tokens")
         else:
             reply = ask(role, ctx)
