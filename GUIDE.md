@@ -4,6 +4,18 @@
 
 Use the default private conversation in Hermes. Send one command per message. You can talk through the work first and ask Harper to suggest a goal or a testable definition of done. Only the project commands change the queue.
 
+## Start in plain language
+
+Ask “How does Auto Mode work?” or send `/harper automode` for a short explanation of the local workflow. Describe the result you want and ask the coordinator to help define success. You can submit the agreed brief for a new project in one message.
+
+```text
+/harper draft fieldnotes :: Describe offline search :: none :: Two sentences with a train example :: No performance claims
+```
+
+The five fields are name, goal, files, definition of done and limits. Use `::` only between fields. For code use a files field such as `calc.py | - | test_calc.py`. The proposal still needs the owner's separate approval. A conversation alone cannot start work.
+
+The guided example below is an alternative way to create the same project. Choose one method per new name.
+
 ## Your first brief
 
 ```text

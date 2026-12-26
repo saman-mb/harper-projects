@@ -8,6 +8,8 @@ A project can produce a written answer or a tested patch. You approve one milest
 
 ## One example
 
+Ask how Auto Mode works in your private chat or send `/harper automode`. Talk through the goal, then submit a [one-message brief](GUIDE.md#start-in-plain-language) or use these guided steps.
+
 ```text
 /harper new fieldnotes
 /harper goal Draft a release note. The only change is offline search.

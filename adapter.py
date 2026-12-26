@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import subprocess
 from contextlib import closing
@@ -21,7 +22,7 @@ SUMMARY = {
     "what's blocking this project",
     "project status",
 }
-DENIED = "Open a private Harper session on your Mac."
+DENIED = "Open the private default Bot Chat or a local session on your Mac."
 UNAVAILABLE = (
     "Project view unavailable. Check the local installation. No automatic retry."
 )
@@ -42,7 +43,7 @@ def _value(key):
     return str(getattr(key, "value", key) or "").lower()
 
 
-def _gateway(session_id, source=None, sender=None):
+def _gateway(session_id, source=None, sender=None, *, read_hook=False):
     """Only Hermes' registered, one-user interactive local sessions."""
     if source is not None:
         if (
@@ -80,7 +81,7 @@ def _gateway(session_id, source=None, sender=None):
                 return "interactive"
             # The gateway also labels the persistent bot chat local. Require
             # the canonical private owner row AND a separate mobile invitation.
-            if row != ("local",) or source is None:
+            if row != ("local",) or (source is None and not read_hook):
                 return False
             # Closing an idle viewer stamps ws_orphan_reap on the pinned
             # conversation. Slash commands do not reopen it like a model turn.
@@ -106,7 +107,7 @@ def _gateway(session_id, source=None, sender=None):
         return False
 
 
-def _actor(platform, session_id, source, sender=None):
+def _actor(platform, session_id, source, sender=None, *, read_hook=False):
     platform = _value(platform)
     if (
         not _chief()
@@ -117,7 +118,7 @@ def _actor(platform, session_id, source, sender=None):
         return None
     mobile = platform == "ios"
     if platform == "local":
-        mode = _gateway(session_id, source, sender)
+        mode = _gateway(session_id, source, sender, read_hook=read_hook)
         if not mode:
             return None
         mobile = mode == "paired_chat"
@@ -179,18 +180,49 @@ def before(
 ):
     if parent_session_id or not isinstance(user_message, str):
         return None
-    text = user_message.strip().lower().replace("’", "'").rstrip("?.!")
-    if text not in SUMMARY | {
+    text = " ".join(user_message.lower().replace("’", "'").split()).rstrip(" ?.!")
+    text = re.sub(r"\bauto[ -]?mode\b", "automode", text)
+    status = text in SUMMARY | {
         "projects",
         "my projects",
         "what projects do we have",
         "what's waiting on me",
-    }:
+        "is automode running",
+        "what is automode working on",
+        "automode status",
+        "which projects are running",
+        "what projects are active",
+    }
+    if not status and not re.search(r"\b(automode|projects?|/harper)\b", text):
         return None
-    who = _actor(platform, session_id, source, sender_id)
+    # The Hermes pre-LLM hook supplies a sender ID without a source object.
+    # This path can dispatch only two constant, read-only requests. Commands
+    # still require the original source and every project read requires pairing.
+    who = _actor(platform, session_id, source, sender_id, read_hook=True)
     if not who:
         return None
-    return {"action": "block", "message": _run(dict(who, command="brief"))}
+    if status:
+        return {"action": "block", "message": _run(dict(who, command="brief"))}
+    about = _run(dict(who, command="automode"))
+    if about == UNAVAILABLE:
+        return None
+    if (
+        re.fullmatch(
+            r"(?:what (?:is|are)|what's|explain|tell me about|do (?:you|u) (?:understand|know(?: about| what)?)|how (?:does|do)) "
+            r"(?:(?:our|your|the) )?(?:projects? (?:and|or) )?automode(?: (?:and|or) projects?)?"
+            r"(?: work| works| is| are)?(?: (?:here|in our setup))?",
+            text,
+        )
+        or text == "automode"
+    ):
+        return {"action": "block", "message": about}
+    return {"context": about + "\n" + COACH}
+
+
+COACH = """This is the custom workflow on this installation. Distinguish it from native Hermes workspaces, scheduled jobs and tool permissions. Use these local facts for questions about our setup. Do not guess current status or use tools for project control.
+For onboarding, take the user's brief in ordinary language. Reuse the conversation, propose a concrete definition of done and ask only for missing material decisions. When ready give ONE line the owner can send:
+ /harper draft NAME :: GOAL :: FILES :: DONE :: LIMITS
+Use a short lowercase name. FILES is none for a written answer with no sources, or EDIT | READ | TEST relative to ~/dev/NAME. Use - for empty groups. Edits require an existing test_*.py unittest. Do not invent files. The owner submits the proposal and approves it separately. Never generate a go code or claim a task was started."""
 
 
 def register(ctx):
@@ -198,7 +230,7 @@ def register(ctx):
         "harper",
         command,
         description="Projects, Auto Mode and decisions",
-        args_hint="projects | new NAME | use NAME | brief | help",
+        args_hint="automode | draft | new NAME | use NAME | brief | help",
         argument_mode="text",
     )
     ctx.register_hook("pre_llm_call", before)

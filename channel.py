@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from projects import Projects, digest
+from projects import Projects, automode, digest
 
 PAIR = "Run ~/.local/bin/harper-pair in a private terminal on your Mac. Paste its command here within five minutes."
 
@@ -25,6 +25,9 @@ def dispatch(app, req):
     text = req["command"].strip()
     op, _, arg = text.partition(" ")
     op = op.lower()
+    # A general explanation contains no project or pairing state.
+    if op in ("automode", "auto-mode") or (op == "auto" and arg.lower() == "mode"):
+        return automode()
     with app.tx():
         if req["mobile"]:
             if op == "link":
@@ -45,7 +48,7 @@ def dispatch(app, req):
             app.put("invite", digest(code))
             app.put("expires", str(time.time() + 300))
             return (
-                "Paste this in the pinned private Harper conversation within five minutes.\n/harper link "
+                "Paste this in the pinned private coordinator conversation within five minutes.\n/harper link "
                 + code
             )
         elif op == "revoke" and not arg:

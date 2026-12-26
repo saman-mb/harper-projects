@@ -51,7 +51,7 @@ The installer uses an explicit list of program files. It writes the worker and r
 
 ### Optional named chats
 
-The worker uses the bundled Remy and Eden role instructions without requiring extra accounts or profiles. To see them as separate chats too, check `hermes profile list` and create only missing profiles with `hermes profile create remy` and `hermes profile create eden`. Configure their chat models in Hermes. Review [Harper](roles/harper.md), [Remy](roles/remy.md) and [Eden](roles/eden.md) and merge the instructions you want into the appropriate profile's `SOUL.md`. The default profile hosts the project commands. The installer never replaces your chat personas.
+The worker uses the bundled Remy and Eden role instructions without requiring extra accounts or profiles. To see them as separate chats too, check `hermes profile list` and create only missing profiles with `hermes profile create remy` and `hermes profile create eden`. Configure their chat models in Hermes. Review [Harper](roles/harper.md), [Remy](roles/remy.md) and [Eden](roles/eden.md) and merge the instructions you want into the appropriate profile's `SOUL.md`. The default profile hosts the project commands. The installer never replaces your chat personas. Use the current team names when merging role instructions. The worker and project help use simple first names from the default, `remy` and `eden` profiles’ display titles (for example, `Robin · Coordinator`). Keep the underlying profile IDs unchanged. The command prefix stays `/harper`.
 
 ## Verify the installation
 

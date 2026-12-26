@@ -22,8 +22,10 @@ STEPS = {
     "done": "How will you recognise success? Include a concrete example or a near miss.",
     "limits": 'What should stay unchanged? Use "none" for the standard limits.',
 }
-RULES = "Local model only · 30 min · 12 model calls · 1 repair. Private copies only. No repo writes, network from tests, publishing or paid fallback. Decision notices in Harper."
-HELP = """/harper projects
+RULES = "Local model only · 30 min · 12 model calls · 1 repair. Private copies only. No repo writes, network from tests, publishing or paid fallback. Decision notices in the paired chat."
+HELP = """/harper automode
+/harper draft NAME :: GOAL :: FILES :: DONE :: LIMITS
+/harper projects
 /harper new NAME
 /harper use NAME
 /harper brief
@@ -36,6 +38,46 @@ HELP = """/harper projects
 /harper alerts on or off
 /harper archive NAME
 Project names are lowercase. Only a fresh go command starts work."""
+
+
+PROFILES = Path.home() / ".hermes"
+
+
+def team_names():
+    """Resolve simple Hermes display names. Profile IDs and command names stay stable."""
+    names = {}
+    for key, folder in (
+        ("Harper", "."),
+        ("Remy", "profiles/remy"),
+        ("Eden", "profiles/eden"),
+    ):
+        names[key] = key
+        try:
+            metadata = (PROFILES / folder / "profile.yaml").read_text()
+        except (OSError, UnicodeError):
+            continue
+        # Read just the UI title. Ignore unrelated config, YAML tags and control text.
+        section = re.search(r"(?m)^ui_meta:[ \t]*\n((?:[ \t]+[^\n]*\n?)+)", metadata)
+        if section:
+            title = re.search(r"(?m)^[ \t]+title:[ \t]*(.*)$", section[1])
+            if title:
+                first = title[1].strip().strip("\"'").split("·", 1)[0].strip()
+                if re.fullmatch(r"[^\W\d_][\w'-]{0,31}", first):
+                    names[key] = first
+    return names
+
+
+def team_text(template):
+    names = team_names()
+    return re.sub(r"\b(Harper|Remy|Eden)\b", lambda m: names[m[0]], template)
+
+
+def automode():
+    return team_text(
+        "Auto Mode is our local project workflow in Hermes. Harper coordinates, Remy drafts a report or patch, and Eden checks the result against your definition of done.\n\n"
+        "We agree on the goal, files, success criteria and limits. Only your /harper go approval starts a milestone. The worker can try one repair in a private copy. You decide what to apply. It never enables blanket tool approvals.\n\n"
+        "Tell me the outcome you want, or send /harper new NAME. Use /harper brief for actual project status."
+    )
 
 
 class Stop(ValueError):
@@ -371,12 +413,25 @@ class Projects:
         )
         if op in ("", "brief", "status", "inbox", "projects"):
             return self.brief()
+        if op in ("automode", "auto-mode") or (op == "auto" and arg.lower() == "mode"):
+            return automode()
+        if op == "draft":
+            fields = [v.strip() for v in arg.split("::")]
+            require(
+                len(fields) == 5 and all(fields),
+                "Use /harper draft NAME :: GOAL :: FILES :: DONE :: LIMITS. Use none for a written result without files.",
+            )
+            # Reuse intake validation inside this transaction. The user must still approve.
+            self._command(actor, "new", fields[0])
+            for field, value in zip(STEPS, fields[1:]):
+                result = self._command(actor, field, value)
+            return result
         if op == "help":
             return HELP
         if op == "alerts":
             require(arg in ("on", "off"), "Use /harper alerts on or off.")
             self.put("alerts", arg)
-            return "Harper decision notices " + arg
+            return "Project decision notices " + arg
         key = "focus:" + actor
         if op in ("new", "use", "archive"):
             name = arg.lower()

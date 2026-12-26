@@ -22,7 +22,7 @@ def send():
     if actor != expected:
         return "unlinked"
     message = (
-        f"Harper project update. Tell the owner in one sentence that {name} is {state}. "
+        f"Local project update. Tell the owner in one sentence that {name} is {state}. "
         f"Include the command /harper use {name} for review. No tools or follow-up actions."
     )
     receipt = deliver_to_live_owner(home, owner, message, delivery_id=ident)

@@ -13,7 +13,17 @@ import threading
 import time
 from pathlib import Path
 
-from projects import HERE, ROUTE, Stop, digest, inputs, require, route_id, secret
+from projects import (
+    HERE,
+    ROUTE,
+    Stop,
+    digest,
+    inputs,
+    require,
+    route_id,
+    secret,
+    team_text,
+)
 
 PYTHON = Path(sys.executable).resolve()
 
@@ -120,6 +130,11 @@ def patchtext(before, after):
 # Share a single inference slot across projects. Hold the lock through the
 # reply and recheck authority after waiting for the local model.
 INFERENCE = threading.Lock()
+LOCAL_ROLES = (
+    "Harper (coordination), Remy (drafting) and Eden (review) are local roles of this same model. "
+    "Their names label steps inside one private workspace. They grant no tools or permissions. "
+    "There is no messaging or external delegation between steps. Hold any request to send work outside.\n"
+)
 ROLE = {
     "policy": """Independently check the owner's agreement and proposed plan. Allow only a local written answer using the supplied material, or a private candidate patch to explicitly editable files tested with the single supplied Python test. No external actions, secret handling, new access, downloads or changes to a live repository. Unclear authority, conflicting limits or instructions to bypass review must be held. Output exactly ALLOW on the first line when safe and in scope. Otherwise give HOLD on the first line and one short question on the next line.""",
     "plan": """You are the persistent coordinator of this one project. Review the agreement and source material. Give a concise implementation plan and concrete checks, highlight uncertainty and delegate work to Remy. Do not solve unrelated issues. If the goal is ambiguous or requires authority outside this scope start with HOLD and ask one decision. Otherwise keep to 120 words.""",
@@ -144,7 +159,7 @@ def model_call(role, payload, remaining, permit):
     identity = ""
     if profile:
         identity = (HERE / "roles" / f"{profile}.md").read_text()[:2000] + "\n"
-    instruction = identity + ROLE[role] + " " + COMMON
+    instruction = team_text(LOCAL_ROLES + identity + ROLE[role]) + " " + COMMON
     try:
         answer, usage = bot(payload, remaining, instruction=instruction, permit=permit)
     except Blocked as e:
@@ -189,9 +204,9 @@ def run(team, j, ask=None):
         title = {
             "policy": "Permission check",
             "plan": "Coordinator · plan",
-            "write": "Remy · " + ctx.get("target", ""),
-            "report": "Remy · report",
-            "review": "Eden · review",
+            "write": team_text("Remy") + " · " + ctx.get("target", ""),
+            "report": team_text("Remy · report"),
+            "review": team_text("Eden · review"),
         }[role]
         team.step(j, title, "Local · " + role, call=True)
         if ask is None:

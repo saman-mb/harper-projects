@@ -67,7 +67,7 @@ def deliver(app, send=notify):
                 else result
             )
             app.db.execute("update notices set sent=? where id=?", (status, ident))
-            app.log(r, "Harper notification", result)
+            app.log(r, "Project notification", result)
 
 
 def run_job(job, root, dev):
