@@ -159,8 +159,25 @@ class Conversation(unittest.TestCase):
                 "Auto Mode", adapter.before("what is automode?", **args)["message"]
             )
             self.assertEqual(adapter.command("new private", **args), adapter.DENIED)
-            self.assertIn(
-                "harper-pair", adapter.before("is automode running?", **args)["message"]
+            question = "Ok do u have any active projects automode is enabled on?"
+
+            def answer(text):
+                response = adapter.before(text, **args)
+                self.assertEqual(response["action"], "block")
+                return response["message"]
+
+            self.assertIn("No projects", answer(question))
+            self.assertIn("No projects", answer("is automode running?"))
+            self.assertIn("harper-pair", answer("brief"))
+            self.assertIsNone(
+                adapter.before(
+                    question, platform="local", session_id=sid, sender_id="foreign"
+                )
+            )
+            self.assertIsNone(
+                adapter.before(
+                    question, platform="local", session_id="other", sender_id=uid
+                )
             )
             self.assertIsNone(
                 adapter.before(
@@ -173,6 +190,66 @@ class Conversation(unittest.TestCase):
                 )
             )
             self.assertEqual(self.app.all(), [])
+
+            proposal = self.cmd(
+                "draft orchid :: sensitive goal :: none :: one paragraph :: private"
+            )
+            self.cmd("go " + proposal.split("/harper go ")[1])
+            result = answer(question)
+            self.assertIn("1 queued", result)
+            self.assertNotIn("orchid", result)
+            self.assertNotIn("sensitive", result)
+            self.assertIn("harper-pair", result)
+            self.assertNotIn(
+                "queued",
+                adapter.command("activity", platform="ios", session_id="unverified"),
+            )
+            self.assertEqual(self.app.record("orchid")["state"], "queued")
+
+    def test_activity_from_live_state(self):
+        queries = [
+            "What projects have Auto Mode enabled?",
+            "Are there any active projects?",
+            "what's running in auto-mode right now?",
+            "Which projects is automode on?",
+            "How many projects are currently running?",
+            "Do you have any projects in Auto Mode?",
+            "What projects are you working on?",
+            "ok, is auto mode active on anything?",
+            "show my active projects",
+            "Is automode enabled?",
+        ]
+        for text in queries:
+            with self.subTest(text=text):
+                self.assertIn("No projects", self.ask(text)["message"])
+        for text in (
+            "How do I enable Auto Mode on a project?",
+            "Start a new project in Auto Mode",
+            "Can you enable Auto Mode on my active projects?",
+            "Write about active projects",
+            "How does Auto Mode work?",
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn("No projects", self.ask(text).get("message", ""))
+        proposal = self.cmd(
+            "draft orchid :: Private goal :: none :: one paragraph :: private"
+        )
+        self.assertNotIn("orchid", self.ask(queries[0])["message"])
+        self.cmd("go " + proposal.split("/harper go ")[1])
+        self.assertIn("1 queued", self.ask(queries[0])["message"])
+        self.app.claim()
+        result = self.ask(queries[0])["message"]
+        self.assertIn("1 running", result)
+        self.assertIn("orchid", result)
+        self.assertNotIn("Private goal", result)
+        self.cmd("pause")
+        self.assertIn("1 paused", self.ask(queries[0])["message"])
+        with patch(
+            "projects.time.time", return_value=self.app.record("orchid")["until"] + 1
+        ):
+            self.assertNotIn("1 paused", self.ask(queries[0])["message"])
+        self.cmd("cancel")
+        self.assertNotIn("orchid", self.ask(queries[0])["message"])
 
     def test_permission_prompt_knows_local_roles(self):
         with patch("transport.Route"), patch("transport.Local") as local:

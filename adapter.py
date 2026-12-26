@@ -126,6 +126,7 @@ def _actor(platform, session_id, source, sender=None, *, read_hook=False):
         return None
     return {
         "mobile": mobile,
+        "owner_chat": mobile and platform == "local",
         "actor": hashlib.sha256((platform + "\0" + session_id).encode()).hexdigest(),
     }
 
@@ -169,6 +170,44 @@ def command(raw_args, *, platform="", source=None, session_id="", **_):
     return _run(dict(who, command=raw_args.strip()))
 
 
+def activity_question(text):
+    """Route questions about current workload separately from how-to or control requests."""
+    text = re.sub(r"^(?:(?:ok(?:ay)?|hey|so|please|thanks)[, ]+)+", "", text)
+    if text in {
+        "automode status",
+        "active projects",
+        "automode activity",
+        "automode projects",
+        "automode enabled",
+        "running projects",
+        "projects in automode",
+    }:
+        return True
+    if not re.search(r"\b(?:automode|projects?)\b", text):
+        return False
+    if not re.match(
+        r"^(?:which|what(?:'s)?|how many|are|is|do|does|have|has|any|show|list|tell me|can (?:u|you) (?:show|list|tell|check))\b",
+        text,
+    ):
+        return False
+    if re.search(
+        r"\b(?:enable|disable|start|stop|pause|resume|approve|cancel|draft|create|activate|how (?:do|can|to)|mean|definition)\b",
+        text,
+    ):
+        return False
+    if re.search(
+        r"\b(?:active|currently running|running|enabled|queued|paused|in progress|working on|status|switched on|turned on)\b",
+        text,
+    ):
+        return True
+    return "automode" in text and bool(
+        re.search(
+            r"\bon(?:\s+(?:any|anything|right now|today))?$|\b(?:in|using) automode(?: right now)?$|\bprojects? (?:in|using|with|on) automode\b|\bautomode (?:on|for) (?:any|my|our|the) projects?\b",
+            text,
+        )
+    )
+
+
 def before(
     user_message="",
     session_id="",
@@ -182,25 +221,24 @@ def before(
         return None
     text = " ".join(user_message.lower().replace("’", "'").split()).rstrip(" ?.!")
     text = re.sub(r"\bauto[ -]?mode\b", "automode", text)
+    activity = activity_question(text)
     status = text in SUMMARY | {
         "projects",
         "my projects",
         "what projects do we have",
         "what's waiting on me",
-        "is automode running",
-        "what is automode working on",
-        "automode status",
-        "which projects are running",
-        "what projects are active",
     }
-    if not status and not re.search(r"\b(automode|projects?|/harper)\b", text):
+    if not (status or activity) and not re.search(
+        r"\b(automode|projects?|/harper)\b", text
+    ):
         return None
     # The Hermes pre-LLM hook supplies a sender ID without a source object.
-    # This path can dispatch only two constant, read-only requests. Commands
-    # still require the original source and every project read requires pairing.
+    # Only constant read requests are allowed. A full mobile brief still needs pairing.
     who = _actor(platform, session_id, source, sender_id, read_hook=True)
     if not who:
         return None
+    if activity:
+        return {"action": "block", "message": _run(dict(who, command="activity"))}
     if status:
         return {"action": "block", "message": _run(dict(who, command="brief"))}
     about = _run(dict(who, command="automode"))
@@ -219,7 +257,7 @@ def before(
     return {"context": about + "\n" + COACH}
 
 
-COACH = """This is the custom workflow on this installation. Distinguish it from native Hermes workspaces, scheduled jobs and tool permissions. Use these local facts for questions about our setup. Do not guess current status or use tools for project control.
+COACH = """This is the custom workflow on this installation. Distinguish it from native Hermes workspaces, scheduled jobs and tool permissions. Use these local facts for questions about our setup. Answer workload questions only from live activity. If live activity is unavailable suggest /harper activity. Do not guess status from history or use tools for project control.
 For onboarding, take the user's brief in ordinary language. Reuse the conversation, propose a concrete definition of done and ask only for missing material decisions. When ready give ONE line the owner can send:
  /harper draft NAME :: GOAL :: FILES :: DONE :: LIMITS
 Use a short lowercase name. FILES is none for a written answer with no sources, or EDIT | READ | TEST relative to ~/dev/NAME. Use - for empty groups. Edits require an existing test_*.py unittest. Do not invent files. The owner submits the proposal and approves it separately. Never generate a go code or claim a task was started."""
@@ -230,7 +268,7 @@ def register(ctx):
         "harper",
         command,
         description="Projects, Auto Mode and decisions",
-        args_hint="automode | draft | new NAME | use NAME | brief | help",
+        args_hint="activity | automode | draft | new NAME | use NAME | brief | help",
         argument_mode="text",
     )
     ctx.register_hook("pre_llm_call", before)

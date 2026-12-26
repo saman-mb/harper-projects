@@ -75,6 +75,8 @@ uv run --no-project --managed-python --python 3.14 python -IB tests/smoke.py
 3. Paste the one-time `/harper link …` command into that chat within five minutes. Treat it like a password. The next link replaces the previous pairing.
 4. Send `/harper brief`, then follow the [first project example](GUIDE.md#your-first-brief). The phone link is separate from the gateway login.
 
+The verified private owner Bot Chat can ask about Auto Mode activity before pairing. It gets counts only. Project names, briefs and controls require a linked mobile chat. Other unlinked mobile sessions receive pairing instructions.
+
 To unlink, run `~/.local/bin/harper-pair revoke` in the terminal. Cancel any work you want stopped before revoking. If Hermes replaces the pinned session, link the new one. Use `/harper alerts off` to silence project notices. Chat delivery is best effort. Check the brief for decisions even if the phone shows no notification.
 
 ## Privacy and trust

@@ -30,6 +30,20 @@ def dispatch(app, req):
         return automode()
     with app.tx():
         if req["mobile"]:
+            # Only the verified local owner conversation can see aggregate
+            # activity before linking. A raw "ios" platform is insufficient.
+            if (
+                req.get("owner_chat") is True
+                and app.get("paired") != actor
+                and (
+                    (op == "activity" and not arg)
+                    or (op == "automode" and arg.lower() == "status")
+                )
+            ):
+                return app.activity(
+                    names=False,
+                    pairing_hint="\nFor project names, link this chat. " + PAIR,
+                )
             if op == "link":
                 if time.time() >= float(
                     app.get("expires") or 0

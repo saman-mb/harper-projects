@@ -50,6 +50,7 @@ Choose at most four editable files, twelve files overall, 48,000 bytes per input
 
 | Command | What it does |
 | --- | --- |
+| `/harper activity` | Show how many projects are running, queued or paused. You can also ask “Which projects have Auto Mode enabled?” |
 | `/harper brief` or `/harper projects` | Show decisions first across all tracked projects. |
 | `/harper use calculator` | Switch the current conversation to a project. |
 | `/harper show` | Show the current agreement and available approval. |

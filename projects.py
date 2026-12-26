@@ -23,7 +23,7 @@ STEPS = {
     "limits": 'What should stay unchanged? Use "none" for the standard limits.',
 }
 RULES = "Local model only · 30 min · 12 model calls · 1 repair. Private copies only. No repo writes, network from tests, publishing or paid fallback. Decision notices in the paired chat."
-HELP = """/harper automode
+HELP = """/harper activity\n/harper automode
 /harper draft NAME :: GOAL :: FILES :: DONE :: LIMITS
 /harper projects
 /harper new NAME
@@ -366,6 +366,36 @@ class Projects:
                 ),
             )
 
+    def activity(self, *, names, pairing_hint=""):
+        """Active approvals from the queue. Never include briefs or approval codes."""
+        now = time.time()
+        groups = {"running": [], "queued": [], "paused": []}
+        tracked = False
+        for record in self.all():
+            state = record["state"]
+            if state == "archived":
+                continue
+            tracked = True
+            if state in groups and record["until"] > now:
+                groups[state].append(record["name"])
+        if not tracked:
+            return "No projects are tracked. Auto Mode is idle."
+        if not any(groups.values()):
+            return "Auto Mode is idle. No projects are running, queued or paused."
+        lines = []
+        for state, items in groups.items():
+            if items:
+                line = f"{len(items)} {state}"
+                if names:
+                    line += " · " + ", ".join(items)
+                lines.append(line)
+        heading = (
+            "Auto Mode"
+            if groups["running"] or groups["queued"]
+            else "Auto Mode is paused"
+        )
+        return heading + "\n" + "\n".join(lines) + pairing_hint
+
     def brief(self):
         waiting = []
         others = []
@@ -411,6 +441,8 @@ class Projects:
             and all(c.isprintable() or c in "\n\t" for c in arg),
             "Use a shorter plain-text answer.",
         )
+        if op == "activity" or (op == "automode" and arg.lower() == "status"):
+            return self.activity(names=True)
         if op in ("", "brief", "status", "inbox", "projects"):
             return self.brief()
         if op in ("automode", "auto-mode") or (op == "auto" and arg.lower() == "mode"):
