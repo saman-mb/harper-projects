@@ -22,6 +22,13 @@ STEPS = {
     "done": "How will you recognise success? Include a concrete example or a near miss.",
     "limits": 'What should stay unchanged? Use "none" for the standard limits.',
 }
+GOAL_POLICY = {"milestones": 6, "hours": 24, "calls": 12, "attempts": 2}
+GOAL_TERMS = (
+    f"Auto Mode · up to {GOAL_POLICY['milestones']} milestones in {GOAL_POLICY['hours']} hours. "
+    f"Up to {GOAL_POLICY['calls']} local calls and one repair per milestone. "
+    "I’ll continue after each verified step until the goal is met or I need your decision. "
+    "Nothing will be applied, published or sent externally."
+)
 RULES = "Local model only · 30 min · 12 model calls · 1 repair. Private copies only. No repo writes, network from tests, publishing or paid fallback. Decision notices in the paired chat."
 HELP = """/harper activity\n/harper automode
 /harper draft NAME :: GOAL :: FILES :: DONE :: LIMITS
@@ -75,8 +82,8 @@ def team_text(template):
 def automode():
     return team_text(
         "Auto Mode lets you give the team a goal in ordinary language. Harper coordinates, Remy drafts a report or patch, and Eden checks it against your definition of done.\n\n"
-        "In your linked private chat, tell me what you want. I’ll suggest what success looks like and ask about any important gaps. Say yes to the proposed milestone or tell me what to change.\n\n"
-        "You can ask for progress, pause the work or review the result. Edits stay in a private copy. You decide what to apply."
+        "In your linked private chat, tell me what you want. I’ll suggest what success looks like and ask about any important gaps. Say yes to the goal once or tell me what to change. I’ll pick the next step after each review and bring you the finished work or a decision.\n\n"
+        "A project can run for up to 24 hours and six milestones. Ask for progress, pause or resume whenever you like. Edits stay in a private copy. You decide what to apply."
     )
 
 
@@ -233,6 +240,23 @@ def scope_line(s):
     return " | ".join(
         ", ".join(v) or "-" for v in (s[k] for k in ("edit", "read", "test"))
     )
+
+
+def progress(r):
+    if not r.get("auto"):
+        return ""
+    return f"Step {len(r['auto']['completed']) + 1} · "
+
+
+def calls_left(r):
+    auto = r.get("auto")
+    if not auto:
+        return 12 - r["calls"]
+    return auto["policy"]["calls"] - (r["calls"] - auto["start_calls"])
+
+
+def budget_left(r):
+    return r.get("attempts", 0) < GOAL_POLICY["attempts"] and calls_left(r) > 0
 
 
 def action(r, actor, op):
@@ -408,6 +432,7 @@ class Projects:
                 + " · "
                 + s
                 + " · "
+                + progress(r)
                 + (r.get("summary") or prompt(r).splitlines()[0])[:155]
             )
             (
@@ -435,7 +460,7 @@ class Projects:
         except (OSError, UnicodeError, ValueError):
             return "Check the selected files and configuration. No new work authorised."
 
-    def _command(self, actor, op, arg):
+    def _command(self, actor, op, arg, *, continuous=False, milestones=()):
         require(
             len(arg.encode()) <= 5000
             and all(c.isprintable() or c in "\n\t" for c in arg),
@@ -583,6 +608,17 @@ class Projects:
                 calls=0,
                 attempts=0,
             )
+            # Only a new chat agreement can opt into project-wide authority.
+            # Legacy grants and manual one-off runs keep their original limits.
+            if continuous:
+                r["until"] = time.time() + 3600 * GOAL_POLICY["hours"]
+                r["auto"] = dict(
+                    completed=[],
+                    start_calls=0,
+                    retries=0,
+                    policy=GOAL_POLICY.copy(),
+                    milestones=list(milestones),
+                )
             self.db.execute(
                 "insert into runs values(?,?,?,NULL)", (name, r["revision"], r["job"])
             )
@@ -616,9 +652,10 @@ class Projects:
                     "No valid pause. Use /harper revise.",
                 )
                 require(
-                    r.get("attempts", 0) < 2 and r["calls"] < 12,
+                    budget_left(r),
                     "Budget spent. Cancel and revise for a new grant.",
                 )
+                r.pop("retry_at", None)
                 r.update(state="queued", summary="Resuming under original limits")
                 self.save(r, "resumed")
                 return "Queued " + name
@@ -665,7 +702,7 @@ class Projects:
             spec[op] = arg
         if s != "draft" or op == "next":
             r["revision"] += 1
-        for k in ("job", "proof", "epoch"):
+        for k in ("job", "proof", "epoch", "auto", "retry_at"):
             r.pop(k, None)
         r.update(state="draft", spec=spec, summary="", nonce=secrets.token_hex(16))
         if all(k in spec for k in STEPS):
@@ -690,10 +727,93 @@ class Projects:
             }
         )
 
+    def checkpoint(self, job):
+        """Read only the last reviewed candidate. Never trust a partial attempt."""
+        history = job["auto"]["completed"]
+        if not history:
+            return None
+        last = history[-1]
+        path = self.root / job["job"] / ("checkpoint-" + last["epoch"] + ".json")
+        require(
+            not path.is_symlink() and path.is_file(),
+            "Missing reviewed work. Please review.",
+        )
+        payload = json.loads(path.read_bytes())
+        require(
+            digest(payload) == last["proof"], "Reviewed work changed. Please review."
+        )
+        return payload
+
+    def advance(self, job, candidate, edits, review):
+        """Commit one verified increment and queue its successor in one transaction."""
+        with self.tx():
+            require(self.live(job), "Grant stopped.")
+            r = self.record(job["name"])
+            auto = r["auto"]
+            history = auto["completed"]
+            require(
+                len(history) + 1 < GOAL_POLICY["milestones"],
+                "Milestone limit reached. Review the progress before continuing.",
+            )
+            fingerprint = digest(candidate.strip())
+            require(
+                all(item["result"] != fingerprint for item in history),
+                "No new progress. The team repeated a previous result.",
+            )
+            payload = dict(candidate=candidate, edits=edits, review=review)
+            path = self.root / r["job"] / ("checkpoint-" + job["epoch"] + ".json")
+            with path.open("x") as file:
+                json.dump(payload, file)
+            history.append(
+                dict(epoch=job["epoch"], result=fingerprint, proof=digest(payload))
+            )
+            auto.update(start_calls=r["calls"], retries=0)
+            r.update(
+                state="queued",
+                attempts=0,
+                summary="Previous step verified. Planning the next step.",
+            )
+            self.log(r, "Milestone verified", review[:900])
+            self.save(r, "continuing")
+
+    def _retry(self, r, reason):
+        if not r.get("auto") or not budget_left(r):
+            return False
+        auto = r["auto"]
+        delays = (60, 300, 900)
+        if auto["retries"] >= len(delays):
+            return False
+        when = time.time() + delays[auto["retries"]]
+        if when >= r["until"]:
+            return False
+        auto["retries"] += 1
+        r.update(
+            state="queued", retry_at=when, summary=reason + " I’ll retry automatically."
+        )
+        self.save(r, "retry scheduled")
+        return True
+
+    def busy(self, job, drafting):
+        with self.tx():
+            if not self.live(job):
+                return
+            r = self.record(job["name"])
+            # Explicit pre-admission capacity refusal. Calls remain charged.
+            if drafting and r.get("auto"):
+                r["attempts"] -= 1
+            if not self._retry(r, "Waiting for local capacity."):
+                r.update(
+                    state="blocked",
+                    summary="Local capacity still unavailable. Please review.",
+                )
+                self.save(r, "blocked", True)
+
     def recover(self):
         with self.tx():
             for r in self.all():
                 if r["state"] == "running":
+                    if self._retry(r, "Worker restarted."):
+                        continue
                     r.update(
                         state="blocked",
                         summary="Interrupted worker. Review evidence before starting a fresh attempt.",
@@ -714,7 +834,19 @@ class Projects:
                     )
                     self.save(r, "expired", True)
             for r in sorted(self.all(), key=lambda v: v.get("until", 0)):
-                if r["state"] != "queued" or r["name"] in exclude:
+                if (
+                    r["state"] != "queued"
+                    or r["name"] in exclude
+                    or r.get("retry_at", 0) > now
+                ):
+                    continue
+                r.pop("retry_at", None)
+                if r.get("auto") and r["auto"]["policy"] != GOAL_POLICY:
+                    r.update(
+                        state="blocked",
+                        summary="Auto Mode limits changed. Please review.",
+                    )
+                    self.save(r, "blocked", True)
                     continue
                 r.update(
                     state="running",
@@ -747,7 +879,7 @@ class Projects:
             require(self.live(j), "Work stopped.")
             r = self.record(j["name"])
             if call:
-                require(r["calls"] < 12, "Call limit reached.")
+                require(calls_left(r) > 0, "Call limit reached.")
                 r["calls"] += 1
             r["summary"] = kind
             self.save(r)

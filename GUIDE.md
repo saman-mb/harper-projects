@@ -8,11 +8,21 @@ Use the [linked private default Bot Chat](SETUP.md#pair-the-phone). An ordinary 
 
 > I want you to manage a new project called Fieldnotes. Draft a release note for offline search. Two sentences, for commuters. No performance claims or publishing.
 
-The coordinator asks about missing decisions or returns a review card. Reply with a correction or say “Yes, go ahead” directly below the card. Only that reply starts the milestone. A different conversation, expired card or changed inputs require fresh review. You can say “Show me the proposal” to return to a current card.
+The coordinator asks about missing decisions or returns a review card. Reply with a correction or say “Yes, go ahead” directly below the card. That reply authorizes the whole proposed goal within the displayed limits. A different conversation, expired card or changed inputs require fresh review. You can say “Show me the proposal” to return to a current card.
 
 Ask “How’s it going?”, “Pause Fieldnotes”, “Resume it”, “Cancel Fieldnotes”, “Show me the evidence” or “Show me the result”. To record acceptance, reply directly to the displayed result. Nothing gets applied to your working tree. If the chat contains multiple possible targets, name the project in the request.
 
 This workflow requires a direct interactive message in the linked local Bot Chat. General questions, notifications, remote messaging platforms and agent-generated content do not authorize work. Model-assisted intake uses the configured local route. It keeps a short conversation for the draft and can inspect eligible source filenames in named local project folders. No model has an approval tool.
+
+## What continues while you’re away
+
+Once you approve the goal, the Mac checks the local queue every few seconds. Keep it awake with the local model and worker available. You can close the chat. No model runs just to poll an idle queue.
+
+Harper chooses the next useful milestone. If you requested separate reviews, the proposal lists those steps and the queue enforces their order. Remy produces a cumulative draft or candidate patch. Eden checks the new work against your original criteria, including previous work. A verified increment with specific remaining work goes back into the queue with the reviewed draft and feedback. The team can repair an unsuccessful attempt once. Only a review of the full goal can finish the job. A result or a hold goes to your decision inbox. Phone delivery depends on the paired chat being available.
+
+Each new chat approval covers up to six milestones over 24 hours. Each milestone allows 12 local calls, including retries, and two attempts. A busy model or interrupted worker can retry after one, five and fifteen minutes, within the same budget. A pause keeps the deadline. Repeated outputs, changed files or routing, missing permission, failed checks or exhausted limits stop progress. Ask what happened or request the evidence. Agree to a new scope if more work is needed.
+
+The team stops at the agreed outcome. It never invents follow-on projects or applies a patch. A fresh goal needs a new agreement. Manual approvals and existing jobs retain their original limits.
 
 ## Optional manual controls
 
@@ -70,4 +80,4 @@ Choose at most four editable files, twelve files overall, 48,000 bytes per input
 
 Review the evidence against your original criteria before using the exact `/harper accept …` command from the current card. Acceptance records your decision. The original files remain untouched. For code, inspect `changes.patch` at the path reported by Harper and run your normal repository checks before applying it yourself.
 
-Two projects can progress concurrently. The model handles one turn at a time. Each approval covers at most 30 minutes and 12 model calls. Include any facts from previous work that the next milestone needs. A saved goal summary does not contain the full previous result.
+Two projects can progress concurrently. The model handles one turn at a time. Each manual single-run approval covers at most 30 minutes and 12 model calls. Include any facts from previous work that the next milestone needs. A saved goal summary does not contain the full previous result.

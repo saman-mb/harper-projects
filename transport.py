@@ -92,6 +92,8 @@ class Route:
                     "generating",
                 )
             ]
+            if engine.get("active_requests", 0) or any(activity):
+                raise Busy("Local model occupied")
             if (
                 engine.get("error")
                 or engine.get("activity_error")
@@ -172,7 +174,11 @@ def _content(message):
     return value
 
 
-class _NoSlot(Blocked):
+class Busy(Blocked):
+    """Only explicit temporary capacity errors permit background retry."""
+
+
+class _NoSlot(Busy):
     """The scheduler explicitly refused admission before running inference."""
 
 

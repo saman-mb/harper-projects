@@ -4,7 +4,7 @@
 
 Give a local agent a project brief, define what counts as done and review the result from a private Hermes conversation. Harper Projects runs on your Mac with [Hermes Agent](https://github.com/NousResearch/hermes-agent) and [Cuttle](https://github.com/saman-mb/cuttle).
 
-A project can produce a written answer or a tested patch. You approve one milestone at a time. Nothing gets merged, published or sent to a third party by the project worker.
+A project can produce a written answer or a tested patch. In private chat, approve the goal once. The team chooses the next milestone, checks each increment and continues until it finishes or needs your help. Nothing gets merged, published or sent to a third party by the project worker.
 
 ## Just talk to your coordinator
 
@@ -28,12 +28,14 @@ The roles use separate prompts on the same local model. A separate permission pa
 ## What runs locally
 
 - One SQLite queue, two active project slots, one model request at a time.
-- A 30-minute approval window, followed by a 30-minute run budget, up to 12 model calls and one repair.
+- A 30-minute window to approve a goal. Auto Mode runs up to six milestones over 24 hours, with 12 local model calls and one repair per milestone. Manual single runs retain the 30-minute limit.
 - Per-project notes, accepted goal summaries, versioned local artifacts and an activity log.
 - A pinned Cuttle placement. The worker stops if it cannot confirm the route. It has no cloud fallback.
 - A macOS LaunchAgent, a Hermes command plugin and optional decision notices in the paired Bot Chat.
 
 ## Current limits
+
+The worker monitors its own project queue. Monitoring another live system or redeploying software requires a separate integration.
 
 This is a single-owner macOS project. Code tasks require an existing Python `unittest` module that works in a restricted copy. Reports can use an explicit selection of text files. The worker never applies patches. The site is a browser-only example with no access to a running installation.
 

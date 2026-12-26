@@ -209,7 +209,52 @@ def activity_question(text):
     )
 
 
-def native_turn(history, message):
+def admitted_turn(session_id, history, message):
+    """Recover missing event fields only from a unique in-flight owner text turn."""
+    if (
+        not history
+        or not isinstance(history, list)
+        or not isinstance(history[-1], dict)
+    ):
+        return None
+    row = history[-1]
+    if (
+        row.get("role") != "user"
+        or row.get("display_kind")
+        or row.get("content") != message
+    ):
+        return None
+    metadata = row.get("display_metadata", {})
+    if not isinstance(metadata, dict) or metadata.keys() - {
+        "gateway_input_owner",
+        "submission_id",
+    }:
+        return None
+    try:
+        with closing(
+            sqlite3.connect(_state_db().as_uri() + "?mode=ro", uri=True, timeout=0.5)
+        ) as db:
+            rows = db.execute(
+                """select admission_id,request_id,payload_json from session_admissions
+                where target_session_id=? and principal_id=? and intent='queue' and status='started' limit 2""",
+                (session_id, f"uid:{os.getuid()}"),
+            ).fetchall()
+        if len(rows) != 1:
+            return None
+        event, receipt, payload = rows[0]
+        if json.loads(payload) != {"text": message} or not event or not receipt:
+            return None
+        if (
+            row.get("platform_message_id", event) != event
+            or metadata.get("submission_id", receipt) != receipt
+        ):
+            return None
+        return native_turn(history, message, admitted=receipt)
+    except (sqlite3.Error, TypeError, ValueError, OSError):
+        return None
+
+
+def native_turn(history, message, *, admitted=None):
     """A direct local user submission, never a model, hook replay or internal delivery."""
     if (
         not isinstance(history, list)
@@ -223,12 +268,23 @@ def native_turn(history, message):
         row.get("role") != "user"
         or row.get("content") != message
         or row.get("display_kind")
-        or not isinstance(meta, dict)
-        or set(meta) != {"gateway_input_owner", "submission_id"}
-        or not all(isinstance(v, str) and v for v in meta.values())
-        or not row.get("platform_message_id")
-        or not isinstance(row.get("timestamp"), (int, float))
-        or not -10 <= time.time() - row["timestamp"] <= 300
+        or (
+            not admitted
+            and (
+                not isinstance(meta, dict)
+                or set(meta) != {"gateway_input_owner", "submission_id"}
+                or not all(isinstance(v, str) and v for v in meta.values())
+                or not row.get("platform_message_id")
+                or "timestamp" not in row
+            )
+        )
+        or (
+            "timestamp" in row
+            and (
+                not isinstance(row["timestamp"], (int, float))
+                or not -10 <= time.time() - row["timestamp"] <= 300
+            )
+        )
         or len(message.encode()) > 5000
         or message.lstrip().startswith("/")
     ):
@@ -240,7 +296,7 @@ def native_turn(history, message):
         else ""
     )
     return {
-        "submission": meta["submission_id"],
+        "submission": admitted or meta["submission_id"],
         "message": message,
         "previous": hashlib.sha256(
             (previous.strip() if isinstance(previous, str) else "").encode()
@@ -276,10 +332,13 @@ def before(
         "what's waiting on me",
     }
     if not status and not activity and _value(platform) == "local" and source is None:
-        turn = native_turn(_.get("conversation_history"), user_message)
-        if turn:
-            owner = _actor(platform, session_id, None, sender_id, read_hook=True)
-            if owner and owner["owner_chat"]:
+        owner = _actor(platform, session_id, None, sender_id, read_hook=True)
+        if owner and owner["owner_chat"]:
+            history = _.get("conversation_history")
+            turn = native_turn(history, user_message) or admitted_turn(
+                session_id, history, user_message
+            )
+            if turn:
                 reply = _run(dict(owner, command="conversation", **turn))
                 if reply and reply != "[pass]":
                     return {"action": "block", "message": reply}
@@ -313,7 +372,7 @@ def before(
     return {"context": about + "\n" + COACH}
 
 
-COACH = """The built-in project assistant handles ordinary language in the linked, private owner chat. Discuss the outcome without asking the owner to type commands. Do not ask for internal syntax, project IDs, approval codes or terminal access. Ask one important question when scope is unclear. Only a genuine owner reply to the assistant's review card starts work. Never generate an approval, simulate execution, assume status, use tools to manage the queue or promise a run that has not been confirmed."""
+COACH = """The owner wants you to manage whole projects, across all domains. They never need a wake word, command or ritual. Interpret 'take over' as ongoing ownership of a goal. Read the conversation for goals, limits and definition of done. Keep explicit success targets exact. Do not substitute a weaker measure or a preliminary audit. Ask only about a material gap. After one project agreement, coordinate all ordinary steps, checks, monitoring of the work, adjustments and retries inside the approved scope. Do not ask for routine milestone approvals. Separate what is implemented from what still requires an integration. Always explain unsupported monitoring or deployment plainly. No live infrastructure, money, external actions or publishing are authorized. Never use tools for project controls or claim a proposal, approval, active tracking or a review card if the service has not confirmed it. Do not refer the owner to a nonexistent card. Keep replies concise with no process footer."""
 
 
 def register(ctx):

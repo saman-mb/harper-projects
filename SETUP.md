@@ -85,6 +85,10 @@ Link the default private Bot Chat once. It handles ordinary project requests and
 
 A short-lived proposal can use the names of eligible files in an explicitly mentioned local repository. When assembling a proposal the local controller validates the selected files and fingerprints their contents. It sends the model the brief, relevant project context and file inventory. The worker receives the selected source contents only after approval. Drafts, approval receipts and project records are stored locally. Removing a phone link prevents further approvals from that chat.
 
+## Background operation
+
+The existing project worker watches the queue across chat sessions. New chat approvals cover the full goal within the limits on the proposal. No extra cron job is needed. Keep the Mac awake while work runs. See [background operation and limits](GUIDE.md#what-continues-while-youre-away). Manual approvals remain single runs.
+
 ## Privacy and trust
 
 This is for one trusted operator on their own Mac. Keep Hermes private and authenticated. Do not expose it through the public site. A process or agent with unrestricted access to your account can change the local files and records. Restrict unrelated agent tools accordingly.
