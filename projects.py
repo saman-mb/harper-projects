@@ -460,7 +460,9 @@ class Projects:
         except (OSError, UnicodeError, ValueError):
             return "Check the selected files and configuration. No new work authorised."
 
-    def _command(self, actor, op, arg, *, continuous=False, milestones=()):
+    def _command(
+        self, actor, op, arg, *, continuous=False, milestones=(), reference=None
+    ):
         require(
             len(arg.encode()) <= 5000
             and all(c.isprintable() or c in "\n\t" for c in arg),
@@ -618,6 +620,7 @@ class Projects:
                     retries=0,
                     policy=GOAL_POLICY.copy(),
                     milestones=list(milestones),
+                    reference=reference,
                 )
             self.db.execute(
                 "insert into runs values(?,?,?,NULL)", (name, r["revision"], r["job"])

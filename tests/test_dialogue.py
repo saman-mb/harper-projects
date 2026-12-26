@@ -466,6 +466,163 @@ class Dialogue(unittest.TestCase):
         )
         self.assertIsNone(self.app.claim())
 
+    def test_any_project_from_a_description(self):
+        prompt = self.ask("Auto on a new project")
+        self.assertIn("GitHub", prompt)
+        self.assertIn("website", prompt)
+        self.assertFalse(self.model.called)
+        original = self.spec
+        self.spec = {
+            "question": "Should we measure success by completed commutes or saved notes?"
+        }
+        self.assertIn(
+            "completed commutes",
+            self.ask("It helps commuters take notes without a signal."),
+        )
+        self.spec = original
+        self.assertIn("Two sentences", self.ask("Saved notes. Draft the release note."))
+        self.assertIn("without a signal", str(self.model.call_args.args[1]))
+        self.assertFalse(self.app.all())
+        self.ask("go ahead")
+        self.assertIn("auto", self.app.record("notes"))
+
+    def test_link_intake_passes_pinned_source_to_team(self):
+        url = "https://product.example/notes"
+        with patch(
+            "intake.fetch",
+            return_value=(
+                "text/html",
+                b"<title>Commuter Notes</title><p>All drafts stay offline.</p>",
+            ),
+        ) as fetch:
+            self.ask("Auto on a new project")
+            reply = self.ask(url)
+            self.assertIn("Commuter Notes", reply)
+            self.assertIn("?", reply)
+            self.assertNotIn("Shall", reply)
+            self.assertFalse(self.app.all())
+            proposal = self.ask(
+                "Draft a short release announcement. Two sentences, no speed claims."
+            )
+            self.assertIn(url, proposal)
+            self.assertIn(
+                "drafts stay offline",
+                self.model.call_args.args[1]["reference"]["excerpt"],
+            )
+            self.ask("yes")
+            job = self.app.claim()
+
+            def infer(role, data):
+                self.assertIn("drafts stay offline", data["reference"]["excerpt"])
+                return {
+                    "plan": "prepare",
+                    "policy": "ALLOW",
+                    "report": "Offline. On the train.",
+                    "review": "PASS",
+                }[role]
+
+            worker.run(self.app, job, infer)
+            self.assertEqual(self.app.record("notes")["state"], "ready")
+            fetch.assert_called_once()
+
+    def test_github_direct_with_outcome_and_replacement(self):
+        with patch(
+            "intake.fetch",
+            return_value=("text/plain", b"# Journey\nWrite notes on trains."),
+        ) as fetch:
+            card = self.ask(
+                "auto on https://github.com/sample/journey. Write the release note in two sentences."
+            )
+            self.assertIn("Shall", card)
+            self.assertIn("github.com/sample/journey", card)
+            self.assertIn(
+                "Write notes", self.model.call_args.args[1]["reference"]["excerpt"]
+            )
+            self.assertFalse(self.app.all())
+            fetch.return_value = ("text/html", b"<title>Atlas</title><p>City maps</p>")
+            self.ask("Actually use https://atlas.example/ instead")
+            self.assertNotIn(
+                "Write notes", str(self.model.call_args.args[1]["reference"])
+            )
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_inaccessible_link_asks_for_alternative_without_forgetting_intent(self):
+        with patch("intake.fetch", side_effect=OSError):
+            msg = self.ask(
+                "Start auto on github.com/sample/travel. Draft a release note for commuters."
+            )
+            self.assertIn("description", msg.lower())
+            self.assertFalse(self.model.called)
+            self.assertFalse(self.app.all())
+            self.ask("It saves offline notes on the train.")
+            self.assertIn("commuters", str(self.model.call_args.args[1]))
+            self.assertFalse(self.app.all())
+
+    def test_link_outside_intake_is_never_fetched(self):
+        with patch("intake.fetch") as fetch:
+            self.ask("Look at https://example.com")
+            self.ask("How do I start Auto Mode with https://example.com?")
+            self.ask(
+                "auto on https://example.com", display_kind="internal_notification"
+            )
+            self.assertFalse(fetch.called)
+
+    def test_source_question_grounded_before_drafting(self):
+        self.spec = {
+            "question": "Should we aim to increase the number of commuters who save a first note?"
+        }
+        with patch(
+            "intake.fetch",
+            return_value=(
+                "text/html",
+                b"<title>Rail notes</title><p>Save notes on the train</p>",
+            ),
+        ):
+            question = self.ask("Auto on https://notes.example")
+            self.assertIn("Rail notes", question)
+            self.assertIn("commuters", question)
+            self.assertIn(
+                "Save notes", self.model.call_args.args[1]["reference"]["excerpt"]
+            )
+            self.assertFalse(self.app.all())
+
+    def test_cannot_downgrade_requested_implementation(self):
+        with patch(
+            "intake.fetch",
+            return_value=("text/html", b"<title>Rail notes</title><p>Welcome</p>"),
+        ):
+            msg = self.ask(
+                "Auto on https://notes.example and implement the offline feature in the app."
+            )
+            self.assertIn("repo", msg.lower())
+            self.assertNotIn("Shall", msg)
+            self.ask("yes")
+            self.assertFalse(self.app.all())
+
+    def test_new_project_does_not_inherit_first_reference(self):
+        with patch(
+            "intake.fetch",
+            return_value=("text/html", b"<title>Store</title><p>Buy fruit</p>"),
+        ):
+            self.ask("Auto on https://store.example")
+            self.ask("Auto on a new project")
+            self.ask("Write a release note for a commuting app.")
+        self.assertIsNone(self.model.call_args.args[1].get("reference"))
+        self.assertNotIn("store.example", str(self.model.call_args.args[1]))
+
+    def test_plain_discovery_question_not_lost(self):
+        self.model.side_effect = lambda *args: (
+            "Should we measure first saves with a pass/fail check?",
+            80,
+        )
+        with patch(
+            "intake.fetch",
+            return_value=("text/html", b"<title>Notes</title><p>Offline reading</p>"),
+        ):
+            question = self.ask("Auto on a new project https://notes.example")
+            self.assertIn("first saves", question)
+        self.assertFalse(self.app.all())
+
     def test_speech(self):
         chief = projects.team_names()["Harper"]
         self.assertIn(

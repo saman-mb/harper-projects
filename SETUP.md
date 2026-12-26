@@ -83,6 +83,10 @@ To unlink, run `~/.local/bin/harper-pair revoke` in the terminal. Cancel any wor
 
 Link the default private Bot Chat once. It handles ordinary project requests and decisions without command syntax. This depends on Hermes providing native submission metadata. Unsupported or unlinked clients retain manual controls. To check that your conversation is recognized, ask to start a small project. A review card should appear before work can start. Never treat free-form model output as confirmation.
 
+When the owner supplies a link during intake, the plugin can read a public HTTPS page or the README at a GitHub repository root. It first looks for a matching local GitHub origin under `~/dev`. It uses no login cookies or account credentials to fetch links. Give a direct link without query parameters. Private pages, JavaScript-only apps, private network hosts, IPv6-only servers and cross-site redirects may need a description instead. For private GitHub projects, a same-named local checkout with a matching origin and README works.
+
+Intake stores a short snapshot of the source on the Mac. The local model uses that snapshot for questions and, after approval, the team works from the same excerpt. It does not clone, install, execute downloaded instructions or watch the URL for changes. Start a fresh proposal to refresh the snapshot. Only submit material you are comfortable sharing with your configured local model.
+
 A short-lived proposal can use the names of eligible files in an explicitly mentioned local repository. When assembling a proposal the local controller validates the selected files and fingerprints their contents. It sends the model the brief, relevant project context and file inventory. The worker receives the selected source contents only after approval. Drafts, approval receipts and project records are stored locally. Removing a phone link prevents further approvals from that chat.
 
 ## Background operation
@@ -93,7 +97,7 @@ The existing project worker watches the queue across chat sessions. New chat app
 
 This is for one trusted operator on their own Mac. Keep Hermes private and authenticated. Do not expose it through the public site. A process or agent with unrestricted access to your account can change the local files and records. Restrict unrelated agent tools accordingly.
 
-The worker sends only the task context and selected files to the configured Cuttle route. Ordinary Hermes chat, command histories, optional notices and remote model hosts can have separate retention and billing policies. Choose your own trusted local settings. The secret filter can miss sensitive data. Never include passwords or sensitive files. The private database, patches and snapshots are stored unencrypted under your account. Protect your Mac and backups.
+The worker sends the task context, approved reference excerpt and selected files to the configured Cuttle route. Ordinary Hermes chat, command histories, optional notices and remote model hosts can have separate retention and billing policies. Choose your own trusted local settings. The secret filter can miss sensitive data. Never include passwords or sensitive files. The private database, patches and snapshots are stored unencrypted under your account. Protect your Mac and backups.
 
 Use trusted source and test files. The macOS sandbox restricts test access to the copy, runtime and system resources and denies network, child creation and file writes. It is a defense in depth measure. Generated code and a passing model review still require owner inspection.
 

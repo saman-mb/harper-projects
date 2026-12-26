@@ -10,6 +10,8 @@ A project can produce a written answer or a tested patch. In private chat, appro
 
 In a [linked private Hermes conversation](SETUP.md#pair-the-phone), try this.
 
+You can say “Auto on a new project” and follow up with a GitHub repository, website or rough idea. The coordinator checks the supplied source and asks about missing decisions. You can also give the full brief up front.
+
 > Start a project called Fieldnotes. Write two sentences about offline search for commuters. Keep it factual and don’t publish anything.
 
 The coordinator proposes a goal, success criteria and limits. Reply “Make it one sentence” to revise, or “Yes, go ahead” directly under the proposal. Ask “How’s it going?” or “Show me the result” when you want an update. The [guide](GUIDE.md) also covers the optional manual controls.

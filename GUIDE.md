@@ -6,6 +6,14 @@
 
 Use the [linked private default Bot Chat](SETUP.md#pair-the-phone). An ordinary message is enough.
 
+Say “Auto on a new project.” You can send the source next or include it in your first message.
+
+- Share a GitHub repository root or a public HTTPS webpage. The coordinator reads a short excerpt, then asks which outcome to pursue if your intent is unclear.
+- Or describe your idea and what success would look like. For example, “Help more readers save their first article. We measure that during the first visit.”
+- If you need code changes, share the matching project on the Mac and a test that can check the work. A link gives the team context only. If the team needs other access or a new integration, settle that before approving the goal.
+
+A specific request can go straight to a proposal.
+
 > I want you to manage a new project called Fieldnotes. Draft a release note for offline search. Two sentences, for commuters. No performance claims or publishing.
 
 The coordinator asks about missing decisions or returns a review card. Reply with a correction or say “Yes, go ahead” directly below the card. That reply authorizes the whole proposed goal within the displayed limits. A different conversation, expired card or changed inputs require fresh review. You can say “Show me the proposal” to return to a current card.
